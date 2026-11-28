@@ -3,16 +3,18 @@ import urllib.request
 from fastapi import APIRouter, HTTPException, Response
 from typing import List, Dict, Any
 from app.schemas.map import MapOut
-from app.services.map_loader import load_map, list_maps, load_permits, load_difficulty
+from app.services.map_loader import load_map, list_maps, load_permits, load_difficulty, MAPS_DIR
 
 router = APIRouter(prefix="/maps", tags=["Maps"])
 
-# Directory paths for raw rendering tiles and collision mask tiles
+# Directory paths for raw rendering tiles, collision mask tiles, and tree canopy tiles
 RAW_TILES_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "raw_tiles"
 COLLISION_TILES_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "collision_tiles"
+TREE_TILES_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "tree_tiles"
 
 RAW_TILES_DIR.mkdir(parents=True, exist_ok=True)
 COLLISION_TILES_DIR.mkdir(parents=True, exist_ok=True)
+TREE_TILES_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @router.get("", response_model=List[Dict[str, Any]])
@@ -50,6 +52,32 @@ def get_collision_tile(tile_name: str):
         media_type="image/webp",
         headers={
             "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, OPTIONS",
+        },
+    )
+
+
+# 1b. Overhead tree canopy tile endpoint
+@router.get("/tree_tile/{tile_name}")
+def get_tree_tile(tile_name: str):
+    if not tile_name.endswith(".webp"):
+        tile_name = f"{tile_name}.webp"
+
+    cache_file = TREE_TILES_DIR / tile_name
+
+    if not cache_file.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Tree tile missing at: {cache_file.resolve()}"
+        )
+
+    data = cache_file.read_bytes()
+    return Response(
+        content=data,
+        media_type="image/webp",
+        headers={
+            "Cache-Control": "public, max-age=604800",
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "GET, OPTIONS",
         },
@@ -101,5 +129,8 @@ def get_concept3d_tile(z: int, x: int, y_xyz: int):
 def get_map_details(map_id: str):
     map_data = load_map(map_id)
     if not map_data:
-        raise HTTPException(status_code=404, detail=f"Map '{map_id}' not found")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Map '{map_id}' not found at: {(MAPS_DIR / f'{map_id}.json').resolve()}"
+        )
     return map_data

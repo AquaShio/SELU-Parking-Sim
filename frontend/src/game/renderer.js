@@ -95,6 +95,9 @@ export class GameRenderer {
 
     this.tilesZ19 = new Map();
     this.tilesZ17 = new Map();
+    this.tilesZ19 = new Map();
+    this.tilesZ17 = new Map();
+    this.treeTilesZ17 = new Map();
     this.offscreenCanvas = document.createElement('canvas');
     this.offscreenCanvas.width = 512;
     this.offscreenCanvas.height = 512;
@@ -304,6 +307,43 @@ export class GameRenderer {
     entry.img.src = `/api/maps/tiles/17/${tx}/${ty_xyz}`;
     this.tilesZ17.set(key, entry);
     return entry;
+  }
+
+  getOrLoadZ17TreeTile(tx, ty_xyz) {
+    const key = `17_${tx}_${ty_xyz}`;
+    if (this.treeTilesZ17.has(key)) return this.treeTilesZ17.get(key);
+
+    const entry = { loaded: false, failed: false, img: new Image() };
+    entry.img.crossOrigin = 'anonymous';
+    entry.img.onload = () => { entry.loaded = true; };
+    entry.img.onerror = () => { entry.failed = true; };
+    entry.img.src = `/api/maps/tree_tile/${key}.webp`;
+    this.treeTilesZ17.set(key, entry);
+    return entry;
+  }
+
+  renderTreeCanopyLayer(map) {
+    const ctx = this.ctx;
+    const originX = map?.tile_origin_x || 130375;
+    const originY = map?.tile_origin_y || 215420;
+    const halfW = this.camera.viewRadius + 512;
+    const halfH = this.camera.viewRadius + 512;
+
+    const minTx17 = Math.floor(((this.camera.x - halfW) / 512 + originX) / 4);
+    const maxTx17 = Math.floor(((this.camera.x + halfW) / 512 + originX) / 4);
+    const minTy17 = Math.floor(((this.camera.y - halfH) / 512 + originY) / 4);
+    const maxTy17 = Math.floor(((this.camera.y + halfH) / 512 + originY) / 4);
+
+    for (let tx17 = minTx17; tx17 <= maxTx17; tx17++) {
+      for (let ty17 = minTy17; ty17 <= maxTy17; ty17++) {
+        const entry = this.getOrLoadZ17TreeTile(tx17, ty17);
+        if (entry && entry.loaded) {
+          const drawX = (tx17 * 4 - originX) * 512;
+          const drawY = (ty17 * 4 - originY) * 512;
+          ctx.drawImage(entry.img, drawX, drawY, 2048, 2048);
+        }
+      }
+    }
   }
 
   getOrLoadZ19Tile(tx, ty_xyz) {
@@ -835,6 +875,30 @@ export class GameRenderer {
     }
 
     this.renderPlayerVehicle(vehicle, parkingProgress);
+    this.renderTrafficCars();
+    this.renderPedestrians();
+
+    if (this.weather.raining) {
+      // Storm overcast: darken the world in screen space, then light it back up with headlights
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = 'rgba(10, 18, 38, 0.42)';
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+      this.renderHeadlights(vehicle);
+    }
+
+    this.renderPlayerVehicle(vehicle, parkingProgress);
+    this.renderTreeCanopyLayer(map);
+
+    if (map && map.buildings) {
+      this.renderBuildingLabels(map.buildings, vehicle, activeDestination);
+    }
+
+    this.renderSparks();
+    this.renderLeaves();
+
+    ctx.restore();
     this.renderSparks();
     this.renderLeaves();
 
