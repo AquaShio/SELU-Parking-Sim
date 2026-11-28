@@ -17,6 +17,8 @@ class Run(Base):
     permit_type = Column(String(50), nullable=False)
     difficulty = Column(Integer, default=1, nullable=False)
     destination_building = Column(String(100), nullable=True)
+    vehicle_id = Column(String(50), nullable=True)
+    vehicle_plate = Column(String(16), nullable=True)
 
     started_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     finished_at = Column(DateTime(timezone=True), nullable=True)

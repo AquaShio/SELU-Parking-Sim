@@ -80,9 +80,11 @@ export class VehiclePhysics {
     this.steerAngle = 0;
 
     // Physical dimensions matched to Concept3D Zoom 19 painted stalls (~20x38 px)
+    this.vehicleId = 'lion_cruiser';
     this.width = 14.5;
     this.length = 30.0;
     this.wheelBase = 20.5;
+    this.offroadGrip = false;
 
     // Responsive, intuitive speed control tuning
     this.maxSpeedForward = 225;  // 30 mph top speed
@@ -113,12 +115,29 @@ export class VehiclePhysics {
     this.isOffroad = false; // Two or more corners on grass / off-road surface
     this.reverseHoldTimer = 0;
     this.brakeFromMotion = false; // Current brake press began while moving forward
+    this.lastMotionDir = 1;       // +1 moving forward, -1 reversing
+    this.recentReverseDist = 0;   // Pixels traveled in reverse before stopping
+    this.recentForwardDist = 0;   // Pixels traveled forward (clears reverse flag)
 
     // Wet-road handling (Level 3 rain): the direction of travel lags behind where the
     // car is pointing, so the rear steps out in corners and braking distances grow.
     this.wet = false;
     this.travelAngle = this.angle;
     this.slipAngle = 0;
+  }
+
+  applyVehicleSpec(vehicle) {
+    if (!vehicle) return;
+    const s = vehicle.specs || {};
+    this.vehicleId = vehicle.id || 'lion_cruiser';
+    this.length = s.length ?? 30.0;
+    this.width = s.width ?? 14.5;
+    this.wheelBase = s.wheelBase ?? 20.5;
+    this.maxSpeedForward = s.maxSpeedForward ?? 225;
+    this.accelRate = s.accelRate ?? 135;
+    this.brakeRate = s.brakeRate ?? 320;
+    this.maxSteerAngle = s.maxSteerAngle ?? 0.58;
+    this.offroadGrip = Boolean(vehicle.offroadGrip);
   }
 
   reset(x, y, headingDeg = 50) {
@@ -135,6 +154,9 @@ export class VehiclePhysics {
     this.cruiseTargetSpeed = 0;
     this.reverseHoldTimer = 0;
     this.brakeFromMotion = false;
+    this.lastMotionDir = 1;
+    this.recentReverseDist = 0;
+    this.recentForwardDist = 0;
     this.travelAngle = this.angle;
     this.slipAngle = 0;
   }
@@ -384,6 +406,19 @@ if (environment.checkFootprintCollision) {
 
     }
 
+    // Track forward vs reverse entry distance for SELU no-backing-in enforcement
+    if (this.speed < -2.0) {
+      this.recentReverseDist += Math.abs(this.speed) * dt;
+      this.recentForwardDist = 0;
+      if (this.recentReverseDist > 8) this.lastMotionDir = -1;
+    } else if (this.speed > 2.5) {
+      this.recentForwardDist += Math.abs(this.speed) * dt;
+      if (this.recentForwardDist > 16) {
+        this.lastMotionDir = 1;
+        this.recentReverseDist = 0;
+      }
+    }
+
     // C. Grass / off-road surface: drivable, but flagged so a strike can be issued
     this.isOffroad = Boolean(environment?.countOffroadPoints && environment.countOffroadPoints(this.getCorners()) >= 2);
 
@@ -425,12 +460,12 @@ if (environment.checkFootprintCollision) {
   }
 
   // Check if car is cleanly parked inside a stall
-  checkStallParking(stall) {
+  checkStallParking(stall, requiredAngleRad = null) {
     const stallCx = stall.x;
     const stallCy = stall.y;
     const dist = Math.hypot(this.x - stallCx, this.y - stallCy);
     if (dist > 45) {
-      return { isInside: false, speedLow: false, isAligned: false, isStationary: false, alignmentOffset: 1.0, isEligible: false };
+      return { isInside: false, speedLow: false, isAligned: false, isStationary: false, alignmentOffset: 1.0, plateViolation: false, isEligible: false };
     }
 
     // stall.angle is the longitudinal axis of the stall (parallel to divider lines)
@@ -478,6 +513,9 @@ if (environment.checkFootprintCollision) {
     const isAligned = diff < 45; // Allow up to 45 degrees angle for natural campus parking
 
     const alignmentOffset = Math.min(1.0, Math.hypot(centerU, centerV) / 22.0);
+    // UPD LPR compliance: if the stall has a required facing angle (nose away from aisle,
+    // or facing traffic flow for parallel stalls), check that our nose points within 90° of it.
+    const plateViolation = requiredAngleRad !== null && Math.cos(this.angle - requiredAngleRad) < 0;
 
     return {
       isInside,
@@ -485,6 +523,7 @@ if (environment.checkFootprintCollision) {
       isAligned,
       isStationary,
       alignmentOffset,
+      plateViolation,
       isEligible: isInside && isStationary && isAligned
     };
   }

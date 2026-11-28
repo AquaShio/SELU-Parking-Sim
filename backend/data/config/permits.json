@@ -10,7 +10,7 @@
     "upperclass": {
       "label": "Upperclass Commuter",
       "color": "#e3e12c",
-      "tag_color": "Golden Yellow",
+      "tag_color": "Gold",
       "allowed_lots": ["upperclass", "freshman", "overflow", "visitor"],
       "description": "Full commuter lot access across North Oak St and SGA Drive."
     },

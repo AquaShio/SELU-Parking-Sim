@@ -25,6 +25,7 @@ export function HUD({
   cruiseSpeedMph = 0,
   onToggleCruise,
   isPrecisionMode = false,
+  isFreeDrive = false,
   showTouchControls,
   touchHandlers
 }) {
@@ -46,26 +47,30 @@ export function HUD({
           </div>
           <div>
             <div className="text-xs uppercase font-bold tracking-wider text-amber-400">
-              Campus Destination
+              {isFreeDrive ? 'Sandbox Mode' : 'Campus Destination'}
             </div>
             <div className="text-sm font-bold text-slate-100 truncate">
-              {destination ? destination.name : 'Find an Authorized Stall'}
+              {isFreeDrive ? 'Explore Southeastern Campus' : (destination ? destination.name : 'Find an Authorized Stall')}
             </div>
             <div className="text-xs text-slate-300">
-              {distanceToDest ? `${Math.round(distanceToDest)} ft to target building` : 'Follow Golden Compass'}
+              {isFreeDrive
+                ? 'Press F2 to edit stalls · R to reset'
+                : (distanceToDest ? `${Math.round(distanceToDest)} ft to target building` : 'Follow Golden Compass')}
             </div>
           </div>
         </div>
 
-        {/* Center: Class Countdown Timer */}
-        <div className={`selu-panel rounded-xl px-6 py-2 pointer-events-auto text-center border-2 transition-all ${
-          isTimeUrgent ? 'border-red-500/80 bg-red-950/70 animate-pulse' : 'border-amber-400/30'
-        }`}>
-          <div className="text-xs uppercase font-semibold text-slate-300">Class Starts In</div>
-          <div className={`text-2xl font-black font-chakra tracking-wider ${isTimeUrgent ? 'text-red-400' : 'text-amber-400'}`}>
-            {timeFormatted}
+        {/* Center: Class Countdown Timer (hidden in Free Drive) */}
+        {!isFreeDrive && (
+          <div className={`selu-panel rounded-xl px-6 py-2 pointer-events-auto text-center border-2 transition-all ${
+            isTimeUrgent ? 'border-red-500/80 bg-red-950/70 animate-pulse' : 'border-amber-400/30'
+          }`}>
+            <div className="text-xs uppercase font-semibold text-slate-300">Class Starts In</div>
+            <div className={`text-2xl font-black font-chakra tracking-wider ${isTimeUrgent ? 'text-red-400' : 'text-amber-400'}`}>
+              {timeFormatted}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Right: Permit Badge, Strikes, Zoom & Audio Controls */}
         <div className="flex items-center gap-2.5 pointer-events-auto">
@@ -91,23 +96,25 @@ export function HUD({
             </div>
           </div>
 
-          <div className="selu-panel rounded-xl px-4 py-2 flex items-center gap-2">
-            <span className="text-xs uppercase font-bold text-slate-300">Strikes:</span>
-            <div className="flex items-center gap-1.5">
-              {Array.from({ length: maxStrikes }).map((_, i) => (
-                <div
-                  key={i}
-                  className={`w-5 h-5 rounded flex items-center justify-center transition-all ${
-                    i < strikes
-                      ? 'bg-red-500/90 text-white strike-alert shadow-red-500/50 shadow-md'
-                      : 'bg-slate-800/80 text-slate-500 border border-slate-700'
-                  }`}
-                >
-                  {i < strikes ? <ShieldAlert className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
-                </div>
-              ))}
+          {!isFreeDrive && (
+            <div className="selu-panel rounded-xl px-4 py-2 flex items-center gap-2">
+              <span className="text-xs uppercase font-bold text-slate-300">Strikes:</span>
+              <div className="flex items-center gap-1.5">
+                {Array.from({ length: maxStrikes }).map((_, i) => (
+                  <div
+                    key={i}
+                    className={`w-5 h-5 rounded flex items-center justify-center transition-all ${
+                      i < strikes
+                        ? 'bg-red-500/90 text-white strike-alert shadow-red-500/50 shadow-md'
+                        : 'bg-slate-800/80 text-slate-500 border border-slate-700'
+                    }`}
+                  >
+                    {i < strikes ? <ShieldAlert className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {onToggleCameraMode && (
             <button

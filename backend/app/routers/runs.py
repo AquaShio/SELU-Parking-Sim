@@ -25,6 +25,8 @@ def start_run(
         permit_type=data.permit_type,
         difficulty=data.difficulty,
         destination_building=data.destination_building,
+        vehicle_id=data.vehicle_id,
+        vehicle_plate=data.vehicle_plate,
         started_at=now,
     )
     db.add(run)

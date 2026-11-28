@@ -55,9 +55,18 @@ class SoundManager {
     this.isMuted = false;
     this.engineOsc = null;
     this.engineGain = null;
+    this.evOsc = null;
+    this.evGain = null;
     this.tireNoise = null;
     this.tireGain = null;
     this.isInitialized = false;
+    this.engineType = 'v8_cammed';
+    this.hornType = 'standard';
+  }
+
+  setVehicleAudio(engineType = 'v8_cammed', hornType = 'standard') {
+    this.engineType = engineType || 'v8_cammed';
+    this.hornType = hornType || 'standard';
   }
 
   init() {
@@ -138,6 +147,16 @@ class SoundManager {
       this.engineOsc.start();
       this.raspNoise.start();
 
+      // Secondary electric/hybrid/flux motor whine oscillator
+      this.evOsc = this.ctx.createOscillator();
+      this.evOsc.type = 'sine';
+      this.evOsc.frequency.setValueAtTime(180, now);
+      this.evGain = this.ctx.createGain();
+      this.evGain.gain.setValueAtTime(0, now);
+      this.evOsc.connect(this.evGain);
+      this.evGain.connect(this.masterGain);
+      this.evOsc.start();
+
       this.isInitialized = true;
     } catch (e) {
       console.warn('AudioContext init failed:', e);
@@ -180,25 +199,91 @@ class SoundManager {
     const rate = targetRpm > this.rpm ? 6 : 3;
     this.rpm += (targetRpm - this.rpm) * (1 - Math.exp(-dt * rate));
 
-    // Cam lope: choppy RPM hunt and stumble at idle, fading out with revs and throttle
-    const lopeAmt = Math.min(1, Math.max(0, 1 - (this.rpm - 900) / 900)) * (1 - load * 0.8);
+    // Cam lope & per-vehicle engine character
+    const et = this.engineType || 'v8_cammed';
+    const isCammed = et === 'v8_cammed';
+    const isMuscle = et === 'v8_muscle';
+    const isHybrid = et === 'hybrid';
+    const isGolf = et === 'golf_cart';
+    const isBus = et === 'diesel_bus';
+    const isFlux = et === 'synth_flux';
+
+    const lopeStrength = isCammed ? 1.0 : (isMuscle ? 0.35 : 0.0);
+    const lopeAmt = lopeStrength * Math.min(1, Math.max(0, 1 - (this.rpm - 900) / 900)) * (1 - load * 0.8);
     this.lopePhase = (this.lopePhase + dt * (this.rpm / 120) / 4) % 1000;
     const phase = 2 * Math.PI * this.lopePhase;
     const wobble = 0.6 * Math.sin(phase) + 0.4 * Math.sin(2.03 * phase + 1.3);
     const stumble = Math.pow(Math.max(0, Math.sin(phase + 0.5)), 6);
     const rpmOut = this.rpm + lopeAmt * 70 * wobble;
 
-    this.engineOsc.frequency.setTargetAtTime(rpmOut / 120, now, 0.03);
-    this.engineDrive.gain.setTargetAtTime(1.0 + load * 0.8, now, 0.06);
-    this.raspDepth.gain.setTargetAtTime(0.025 + load * 0.05, now, 0.06);
+    let pitchMult = 1.0;
+    let baseFilter = 220;
+    let driveBase = 1.0;
+    let raspBase = 0.025;
+    let iceMix = 1.0;
+    let evMix = 0.0;
+    let evFreq = 180 + absSpeed * 18;
 
-    // Exhaust tone opens up with throttle and revs
-    const filterFreq = 220 + load * 380 + (this.rpm - IDLE_RPM) * 0.08;
+    if (isHybrid) {
+      // 2021 Corolla Hybrid: pure whisper-quiet EV crawl below ~7.5 mph, smooth I4 crossover above
+      const gasBlend = Math.min(1, Math.max(0, (absSpeed - 6.5) / 5.5 + load * 0.35));
+      iceMix = gasBlend * 0.55;
+      evMix = (1 - gasBlend * 0.7) * (absSpeed > 0.3 ? 0.045 : 0.008);
+      evFreq = 210 + absSpeed * 22;
+      pitchMult = 1.45;
+      baseFilter = 310;
+      driveBase = 0.55;
+      raspBase = 0.008;
+    } else if (isGolf) {
+      iceMix = 0.0;
+      evMix = absSpeed > 0.2 ? (0.04 + Math.min(0.05, absSpeed * 0.003)) : 0.004;
+      evFreq = 260 + absSpeed * 28;
+    } else if (isFlux) {
+      iceMix = 0.35;
+      evMix = 0.045 + load * 0.03;
+      evFreq = 140 + absSpeed * 24 + load * 80;
+      pitchMult = 1.25;
+      baseFilter = 420;
+      driveBase = 0.7;
+      raspBase = 0.01;
+    } else if (isBus) {
+      pitchMult = 0.62;
+      baseFilter = 155;
+      driveBase = 1.3;
+      raspBase = 0.04;
+    } else if (et === 'i4_sport' || et === 'i4_zippy') {
+      pitchMult = 1.5;
+      baseFilter = 340;
+      driveBase = 0.72;
+      raspBase = 0.012;
+    } else if (et === 'i4_beater') {
+      pitchMult = 1.42;
+      baseFilter = 390;
+      driveBase = 0.9;
+      raspBase = 0.032;
+    } else if (et === 'v6_suv') {
+      pitchMult = 1.15;
+      baseFilter = 250;
+      driveBase = 0.8;
+      raspBase = 0.015;
+    }
+
+    this.engineOsc.frequency.setTargetAtTime((rpmOut / 120) * pitchMult, now, 0.03);
+    this.engineDrive.gain.setTargetAtTime(driveBase + load * 0.75, now, 0.06);
+    this.raspDepth.gain.setTargetAtTime(raspBase + load * 0.045, now, 0.06);
+
+    const filterFreq = baseFilter + load * 360 + (this.rpm - IDLE_RPM) * 0.08;
     this.engineFilter.frequency.setTargetAtTime(filterFreq, now, 0.06);
 
     const rpmGain = Math.min(this.rpm, 4000) / 4000;
-    const targetGain = (0.09 + load * 0.1 + rpmGain * 0.05) * (1 - lopeAmt * 0.4 * stumble);
+    const targetGain = iceMix * (0.09 + load * 0.1 + rpmGain * 0.05) * (1 - lopeAmt * 0.4 * stumble);
     this.engineGain.gain.setTargetAtTime(targetGain, now, 0.03);
+
+    if (this.evOsc && this.evGain) {
+      this.evOsc.type = isFlux ? 'triangle' : 'sine';
+      this.evOsc.frequency.setTargetAtTime(evFreq, now, 0.04);
+      this.evGain.gain.setTargetAtTime(evMix, now, 0.05);
+    }
   }
 
   stopEngine() {
@@ -206,34 +291,63 @@ class SoundManager {
     try {
       this.engineGain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.engineGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      if (this.evGain) {
+        this.evGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.evGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      }
     } catch {
       // ignore
     }
   }
 
-  playHorn() {
+  playHorn(overrideType = null) {
+    if (!this.isInitialized) this.init();
     if (!this.ctx || this.isMuted) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
     const now = this.ctx.currentTime;
-    const osc1 = this.ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    const hType = overrideType || this.hornType || 'standard';
 
-    osc1.type = 'sawtooth';
-    osc2.type = 'sawtooth';
-    osc1.frequency.setValueAtTime(420, now);
-    osc2.frequency.setValueAtTime(350, now);
+    const playTone = (type, f1, f2, start, dur, vol = 0.2) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f1, start);
+      if (f2 !== f1) osc.frequency.linearRampToValueAtTime(f2, start + dur);
+      gain.gain.setValueAtTime(vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(start);
+      osc.stop(start + dur);
+    };
 
-    gain.gain.setValueAtTime(0.2, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(this.masterGain);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + 0.35);
-    osc2.stop(now + 0.35);
+    if (hType === 'truck_air' || hType === 'bus_air') {
+      const fLow = hType === 'bus_air' ? 145 : 185;
+      const fHigh = hType === 'bus_air' ? 185 : 233;
+      playTone('sawtooth', fLow, fLow * 0.98, now, 0.55, 0.22);
+      playTone('sawtooth', fHigh, fHigh * 0.98, now, 0.55, 0.22);
+    } else if (hType === 'siren') {
+      playTone('sawtooth', 680, 1280, now, 0.22, 0.2);
+      playTone('sawtooth', 680, 1280, now + 0.24, 0.22, 0.2);
+    } else if (hType === 'chime') {
+      playTone('sine', 1046.5, 1046.5, now, 0.16, 0.22);
+      playTone('sine', 1318.5, 1318.5, now + 0.14, 0.22, 0.22);
+    } else if (hType === 'musical') {
+      const notes = [392, 523.25, 659.25, 783.99, 659.25, 783.99];
+      notes.forEach((f, idx) => playTone('triangle', f, f, now + idx * 0.09, 0.11, 0.2));
+    } else if (hType === 'meep') {
+      playTone('square', 640, 640, now, 0.1, 0.15);
+      playTone('square', 640, 640, now + 0.14, 0.1, 0.15);
+    } else if (hType === 'flux') {
+      playTone('sawtooth', 220, 1760, now, 0.32, 0.18);
+      playTone('sine', 880, 110, now + 0.08, 0.35, 0.16);
+    } else if (hType === 'lion_roar') {
+      playTone('sawtooth', 165, 72, now, 0.65, 0.28);
+      playTone('triangle', 120, 55, now + 0.05, 0.6, 0.24);
+    } else {
+      playTone('sawtooth', 420, 420, now, 0.35, 0.18);
+      playTone('sawtooth', 350, 350, now, 0.35, 0.18);
+    }
   }
 
   playStrikeBuzzer() {

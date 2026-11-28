@@ -1,4 +1,16 @@
 import { buildOBB } from './physics';
+import { DEFAULT_LOADOUT, getVehicleById } from './vehicles';
+import {
+  drawLightbar,
+  drawProceduralVehicle,
+  drawVehicleDecals,
+  drawVehicleUnderglow,
+  getTreeCanopySprite,
+  getVehicleTopDownSprite
+} from './spriteManager';
+
+const NPC_VEHICLE_IDS = ['lion_cruiser', 'commuter_beater', 'compact_hatch', 'muscle_coupe', 'campus_suv'];
+const LANDMARK_IDS = new Set(['b_fayard', 'b_union', 'b_uc', 'b_oaks', 'b_sims', 'b_garrett', 'b_pottle', 'b_tinsley']);
 
 // Southeastern Louisiana University Official Palette
 const COLORS = {
@@ -95,6 +107,7 @@ export class GameRenderer {
 
     this.tilesZ19 = new Map();
     this.tilesZ17 = new Map();
+    this.treeTilesZ17 = new Map();
     this.offscreenCanvas = document.createElement('canvas');
     this.offscreenCanvas.width = 512;
     this.offscreenCanvas.height = 512;
@@ -108,9 +121,15 @@ export class GameRenderer {
 
     // Spatial hash grid for trees
     this.treeGrid = new Map();
+    this.playerLoadout = { ...DEFAULT_LOADOUT };
 
     this.pedestrians = [];
     this.trafficCars = [];
+    this.oneWaySegments = [];
+    this.oneWayArrows = [];
+    this.allTrafficSegments = [];
+    this.stallRuleCache = new Map();
+    this.allStallsFlat = [];
     this.tireTracks = [];
     this.sparks = [];
     this.leaves = [];
@@ -125,8 +144,12 @@ export class GameRenderer {
     };
     this.onLightning = null; // App hooks thunder audio here
 
-    // --- DEBUG OVERLAY TOGGLE ---
+    // --- DEBUG OVERLAY & LEVEL EDITOR TOGGLES ---
     this.showDebugOverlay = false;
+    this.editorMode = false;
+    this.selectedStallId = null;
+    this.selectedStallIds = new Set();
+    this.selectionBox = null; // { x1, y1, x2, y2 } in canvas pixels
 
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -136,6 +159,12 @@ export class GameRenderer {
         console.log(`[Debug Overlay] ${this.showDebugOverlay ? 'ENABLED' : 'DISABLED'}`);
       }
     });
+  }
+
+  setPlayerLoadout(loadout) {
+    if (loadout) {
+      this.playerLoadout = { ...DEFAULT_LOADOUT, ...loadout };
+    }
   }
 
   initEntities(map, difficulty = 1, spawnPoint = null) {
@@ -170,7 +199,7 @@ export class GameRenderer {
       }
     }
 
-    const occupancyRate = difficulty === 3 ? 0.72 : (difficulty === 2 ? 0.58 : 0.42);
+    const occupancyRate = difficulty === 0 ? 0.0 : (difficulty === 3 ? 0.72 : (difficulty === 2 ? 0.58 : 0.42));
 
     if (map && map.lots) {
       for (const lot of map.lots) {
@@ -199,6 +228,7 @@ export class GameRenderer {
               length: carLength,
               width: carWidth,
               color,
+              npcVehicleId: NPC_VEHICLE_IDS[Math.floor(hash * 997) % NPC_VEHICLE_IDS.length],
               obb
             });
             this.occupiedStallIds.add(stall.id);
@@ -235,6 +265,7 @@ export class GameRenderer {
         length: 29.0,
         width: 14.0,
         color: c.color,
+        npcVehicleId: NPC_VEHICLE_IDS[this.trafficCars.length % NPC_VEHICLE_IDS.length],
         isBraking: false,
         obb: null
       };
@@ -274,7 +305,310 @@ export class GameRenderer {
       });
     });
 
+    this.initOneWayRoutes(map);
     this.preloadOverviewTiles();
+  }
+
+  initOneWayRoutes(map) {
+    this.oneWaySegments = [];
+    this.oneWayArrows = [];
+    this.allTrafficSegments = [];
+    this.stallRuleCache.clear();
+    this.allStallsFlat = [];
+    if (map?.lots) {
+      for (const lot of map.lots) {
+        if (lot.stalls) {
+          for (const s of lot.stalls) this.allStallsFlat.push(s);
+        }
+      }
+    }
+
+    const routes = map?.traffic_routes || [];
+    const oneWayIds = new Set(['loop_mane_st', 'loop_north_campus', 'loop_university_center']);
+    const twoWayPts = [];
+    for (const r of routes) {
+      if (r.points && r.points.length >= 2) {
+        for (let i = 0; i < r.points.length - 1; i++) {
+          const [x1, y1] = r.points[i];
+          const [x2, y2] = r.points[i + 1];
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          if (len < 1) continue;
+          this.allTrafficSegments.push({
+            mx: (x1 + x2) / 2,
+            my: (y1 + y2) / 2,
+            ux: (x2 - x1) / len,
+            uy: (y2 - y1) / len
+          });
+        }
+      }
+      if (!oneWayIds.has(r.id) && r.points) {
+        for (let i = 0; i < r.points.length; i += 3) {
+          twoWayPts.push(r.points[i]);
+        }
+      }
+    }
+
+    for (const r of routes) {
+      if (!oneWayIds.has(r.id) || !r.points || r.points.length < 2) continue;
+      let arrowAccum = 0;
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const [x1, y1] = r.points[i];
+        const [x2, y2] = r.points[i + 1];
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+
+        // Skip segments overlapping two-way perimeter lanes so two-way streets never false-trigger
+        let nearTwoWay = false;
+        for (let j = 0; j < twoWayPts.length; j++) {
+          if (Math.hypot(mx - twoWayPts[j][0], my - twoWayPts[j][1]) < 48) {
+            nearTwoWay = true;
+            break;
+          }
+        }
+        if (nearTwoWay) continue;
+
+        const ux = dx / len;
+        const uy = dy / len;
+        this.oneWaySegments.push({ x1, y1, x2, y2, mx, my, ux, uy, len, routeName: r.name || 'One-Way Campus Street' });
+
+        arrowAccum += len;
+        if (arrowAccum >= 95) {
+          arrowAccum = 0;
+          this.oneWayArrows.push({ x: mx, y: my, angle: Math.atan2(uy, ux) });
+        }
+      }
+    }
+  }
+
+  checkOneWayViolation(vehicle) {
+    if (!vehicle || this.oneWaySegments.length === 0) return null;
+    if (vehicle.speed < 24) return null; // Only enforce when driving forward > ~3.2 mph
+
+    const vx = Math.cos(vehicle.angle);
+    const vy = Math.sin(vehicle.angle);
+    let bestSeg = null;
+    let bestDistSq = 22 * 22;
+
+    for (const seg of this.oneWaySegments) {
+      const dmx = vehicle.x - seg.mx;
+      const dmy = vehicle.y - seg.my;
+      if (Math.abs(dmx) > 45 || Math.abs(dmy) > 45) continue;
+      const t = Math.max(0, Math.min(seg.len, (vehicle.x - seg.x1) * seg.ux + (vehicle.y - seg.y1) * seg.uy));
+      const px = seg.x1 + seg.ux * t;
+      const py = seg.y1 + seg.uy * t;
+      const dSq = (vehicle.x - px) ** 2 + (vehicle.y - py) ** 2;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestSeg = seg;
+      }
+    }
+
+    if (!bestSeg) return null;
+    const dot = vx * bestSeg.ux + vy * bestSeg.uy;
+    if (dot < -0.55) {
+      return { violated: true, routeName: bestSeg.routeName };
+    }
+    return null;
+  }
+
+  invalidateStallRule(stallId = null) {
+    if (stallId) {
+      this.stallRuleCache.delete(stallId);
+    } else {
+      this.stallRuleCache.clear();
+    }
+  }
+
+  screenToWorld(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = (clientX - rect.left) * (this.canvas.width / rect.width);
+    const sy = (clientY - rect.top) * (this.canvas.height / rect.height);
+    const dx = (sx - this.canvas.width / 2) / this.camera.zoom;
+    const dy = (sy - this.canvas.height / 2) / this.camera.zoom;
+    const cos = Math.cos(-this.camera.rotation);
+    const sin = Math.sin(-this.camera.rotation);
+    return {
+      x: this.camera.x + dx * cos - dy * sin,
+      y: this.camera.y + dx * sin + dy * cos
+    };
+  }
+
+  worldToScreen(wx, wy) {
+    const dx = wx - this.camera.x;
+    const dy = wy - this.camera.y;
+    const cos = Math.cos(this.camera.rotation);
+    const sin = Math.sin(this.camera.rotation);
+    return {
+      x: this.canvas.width / 2 + (dx * cos - dy * sin) * this.camera.zoom,
+      y: this.canvas.height / 2 + (dx * sin + dy * cos) * this.camera.zoom
+    };
+  }
+
+  findStallsInScreenBox(x1, y1, x2, y2) {
+    if (!this.map?.lots) return [];
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    const minY = Math.min(y1, y2);
+    const maxY = Math.max(y1, y2);
+    const hits = [];
+    for (const lot of this.map.lots) {
+      if (!lot.stalls) continue;
+      for (const s of lot.stalls) {
+        if (Math.abs(s.x - this.camera.x) > this.camera.viewRadius || Math.abs(s.y - this.camera.y) > this.camera.viewRadius) {
+          continue;
+        }
+        const pt = this.worldToScreen(s.x, s.y);
+        if (pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY) {
+          hits.push(s.id);
+        }
+      }
+    }
+    return hits;
+  }
+
+  findStallAtWorld(wx, wy) {
+    if (!this.map?.lots) return null;
+    let best = null;
+    let bestDist = 32;
+    for (const lot of this.map.lots) {
+      if (!lot.stalls) continue;
+      for (const s of lot.stalls) {
+        const d = Math.hypot(wx - s.x, wy - s.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { stall: s, lot };
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Computes the legal parked nose heading for UPD LPR plate-scanner compliance:
+   * - Explicit editor overrides (`stall.parking_mode` / `stall.facing_angle`) take priority.
+   * - Parallel stalls (aligned with a nearby road): must face the flow of traffic.
+   * - Lot stalls (perpendicular/angled): rear plate must face the open driving aisle
+   *   (nose points away from the aisle, toward the curb or opposing nose-to-nose stall).
+   */
+  getStallParkingRule(stall) {
+    if (!stall) return null;
+    if (stall.parking_mode === 'any') {
+      return { mode: 'any', requiredAngleRad: null, final: true };
+    }
+    if (stall.facing_angle != null) {
+      return {
+        mode: stall.parking_mode || 'aisle',
+        requiredAngleRad: (Number(stall.facing_angle) * Math.PI) / 180,
+        final: true
+      };
+    }
+    const cached = this.stallRuleCache.get(stall.id);
+    if (cached && cached.final) return cached;
+
+    const baseRad = ((stall.angle || 0) * Math.PI) / 180;
+    const ux = Math.cos(baseRad);
+    const uy = Math.sin(baseRad);
+
+    // 1. Check if this stall is a parallel curbside stall along a traffic lane
+    let nearestLane = null;
+    let bestLaneDist = 56;
+    for (let i = 0; i < this.allTrafficSegments.length; i++) {
+      const seg = this.allTrafficSegments[i];
+      if (Math.abs(seg.mx - stall.x) > 60 || Math.abs(seg.my - stall.y) > 60) continue;
+      const d = Math.hypot(seg.mx - stall.x, seg.my - stall.y);
+      if (d < bestLaneDist) {
+        bestLaneDist = d;
+        nearestLane = seg;
+      }
+    }
+
+    if (nearestLane) {
+      const dot = ux * nearestLane.ux + uy * nearestLane.uy;
+      if (Math.abs(dot) > 0.82) {
+        const requiredAngleRad = dot >= 0 ? baseRad : baseRad + Math.PI;
+        const rule = { mode: 'parallel', requiredAngleRad, final: true };
+        this.stallRuleCache.set(stall.id, rule);
+        return rule;
+      }
+    }
+
+    // 2. Perpendicular / angled lot stall: score both ends (+dir vs -dir) for which end is the open aisle.
+    // Higher "blocked" score = curb/grass/building or opposing nose-to-nose stall (so that end is the FRONT!).
+    const scoreFrontEnd = (dir) => {
+      let score = 0;
+      let colLoaded = true;
+      // Check collision tile at 26..42px past stall center (true = curb/grass/building = FRONT!)
+      for (const dist of [26, 34, 42]) {
+        const px = stall.x + ux * dir * dist;
+        const py = stall.y + uy * dir * dist;
+        if (this.checkPixelCollisionTile && this.checkPixelCollisionTile(px, py)) {
+          score += 3;
+        }
+      }
+      // Check if an opposing nose-to-nose stall sits directly beyond this end (~28..46px along axis)
+      for (let i = 0; i < this.allStallsFlat.length; i++) {
+        const other = this.allStallsFlat[i];
+        if (other.id === stall.id) continue;
+        const dx = other.x - stall.x;
+        const dy = other.y - stall.y;
+        if (Math.abs(dx) > 52 || Math.abs(dy) > 52) continue;
+        const along = dx * (ux * dir) + dy * (uy * dir);
+        const across = Math.abs(-dx * (uy * dir) + dy * (ux * dir));
+        if (along > 22 && along < 48 && across < 14) {
+          score += 5;
+          break;
+        }
+      }
+      return { score, colLoaded };
+    };
+
+    const plus = scoreFrontEnd(1);
+    const minus = scoreFrontEnd(-1);
+    const final = plus.colLoaded && minus.colLoaded;
+
+    if (plus.score === minus.score) {
+      // Ambiguous (e.g., open lot center with no curb or opposing row detected): don't false-ticket
+      const rule = { mode: 'any', requiredAngleRad: null, final };
+      this.stallRuleCache.set(stall.id, rule);
+      return rule;
+    }
+
+    const requiredAngleRad = plus.score > minus.score ? baseRad : baseRad + Math.PI;
+    const rule = { mode: 'aisle', requiredAngleRad, final };
+    this.stallRuleCache.set(stall.id, rule);
+    return rule;
+  }
+
+  renderOneWayArrows() {
+    if (!this.oneWayArrows || this.oneWayArrows.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 215, 64, 0.58)';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const a of this.oneWayArrows) {
+      if (Math.abs(a.x - this.camera.x) > this.camera.viewRadius || Math.abs(a.y - this.camera.y) > this.camera.viewRadius) {
+        continue;
+      }
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.angle);
+      ctx.beginPath();
+      ctx.moveTo(-4, -4.5);
+      ctx.lineTo(2, 0);
+      ctx.lineTo(-4, 4.5);
+      ctx.moveTo(1.5, -4.5);
+      ctx.lineTo(7.5, 0);
+      ctx.lineTo(1.5, 4.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   preloadOverviewTiles() {
@@ -304,6 +638,43 @@ export class GameRenderer {
     entry.img.src = `/api/maps/tiles/17/${tx}/${ty_xyz}`;
     this.tilesZ17.set(key, entry);
     return entry;
+  }
+
+  getOrLoadZ17TreeTile(tx, ty_xyz) {
+    const key = `17_${tx}_${ty_xyz}`;
+    if (this.treeTilesZ17.has(key)) return this.treeTilesZ17.get(key);
+
+    const entry = { loaded: false, failed: false, img: new Image() };
+    entry.img.crossOrigin = 'anonymous';
+    entry.img.onload = () => { entry.loaded = true; };
+    entry.img.onerror = () => { entry.failed = true; };
+    entry.img.src = `/api/maps/tree_tile/${key}.webp`;
+    this.treeTilesZ17.set(key, entry);
+    return entry;
+  }
+
+  renderTreeCanopyLayer(map) {
+    const ctx = this.ctx;
+    const originX = map?.tile_origin_x || 130375;
+    const originY = map?.tile_origin_y || 215420;
+    const halfW = this.camera.viewRadius + 512;
+    const halfH = this.camera.viewRadius + 512;
+
+    const minTx17 = Math.floor(((this.camera.x - halfW) / 512 + originX) / 4);
+    const maxTx17 = Math.floor(((this.camera.x + halfW) / 512 + originX) / 4);
+    const minTy17 = Math.floor(((this.camera.y - halfH) / 512 + originY) / 4);
+    const maxTy17 = Math.floor(((this.camera.y + halfH) / 512 + originY) / 4);
+
+    for (let tx17 = minTx17; tx17 <= maxTx17; tx17++) {
+      for (let ty17 = minTy17; ty17 <= maxTy17; ty17++) {
+        const entry = this.getOrLoadZ17TreeTile(tx17, ty17);
+        if (entry && entry.loaded) {
+          const drawX = (tx17 * 4 - originX) * 512;
+          const drawY = (ty17 * 4 - originY) * 512;
+          ctx.drawImage(entry.img, drawX, drawY, 2048, 2048);
+        }
+      }
+    }
   }
 
   getOrLoadZ19Tile(tx, ty_xyz) {
@@ -366,6 +737,16 @@ export class GameRenderer {
       }
     }
     return count;
+  }
+
+  isPointInAnyParkingLot(wx, wy) {
+    if (!this.map?.lots) return false;
+    for (const lot of this.map.lots) {
+      if (lot.polygon && pointInPoly(wx, wy, lot.polygon)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   isWorldPointDrivable(wx, wy) {
@@ -535,6 +916,8 @@ export class GameRenderer {
   getObstacleCarOBBs(wx, wy, radius = 68) {
     const result = [];
     const rSq = radius * radius;
+    if (this.editorMode) return result;
+
     for (const pc of this.occupiedStalls) {
       const dx = pc.cx - wx;
       const dy = pc.cy - wy;
@@ -811,6 +1194,7 @@ export class GameRenderer {
     ctx.translate(-this.camera.x, -this.camera.y);
 
     this.renderConcept3DTiles(map, width, height);
+    this.renderOneWayArrows();
     this.renderTireTracks();
 
     if (map && map.lots) {
@@ -821,7 +1205,7 @@ export class GameRenderer {
     this.renderPedestrians();
 
     if (map && map.buildings) {
-      this.renderBuildingLabels(map.buildings, vehicle, activeDestination);
+      this.renderLandmarkDepth(map.buildings, activeDestination);
     }
 
     if (this.weather.raining) {
@@ -835,6 +1219,14 @@ export class GameRenderer {
     }
 
     this.renderPlayerVehicle(vehicle, parkingProgress);
+    if (!this.editorMode) {
+      this.renderTreeCanopyLayer(map);
+    }
+
+    if (map && map.buildings) {
+      this.renderBuildingLabels(map.buildings, vehicle, activeDestination);
+    }
+
     this.renderSparks();
     this.renderLeaves();
 
@@ -842,6 +1234,22 @@ export class GameRenderer {
 
     if (this.weather.raining) this.renderRain(width, height);
     this.renderMinimap(map, vehicle, activeDestination, width, height);
+
+    if (this.editorMode && this.selectionBox) {
+      const { x1, y1, x2, y2 } = this.selectionBox;
+      const rx = Math.min(x1, x2);
+      const ry = Math.min(y1, y2);
+      const rw = Math.abs(x2 - x1);
+      const rh = Math.abs(y2 - y1);
+      ctx.save();
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+      ctx.strokeStyle = '#22D3EE';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.restore();
+    }
   }
 
   updateRain(dt, vehicle) {
@@ -1216,12 +1624,13 @@ export class GameRenderer {
           continue;
         }
 
-        const isOccupied = this.occupiedStallIds.has(stall.id);
+        const isOccupied = !this.editorMode && this.occupiedStallIds.has(stall.id);
         if (isOccupied) continue;
 
         const dist = Math.hypot(vehicle.x - cx, vehicle.y - cy);
+        const isSelectedInEditor = this.editorMode && (this.selectedStallIds.has(stall.id) || this.selectedStallId === stall.id);
         const isEligibleTarget = eligibleStall && eligibleStall.id === stall.id;
-        const isLegal = this.checkPermitAllowance(permitType, stall.stall_type);
+        const isLegal = this.editorMode ? true : this.checkPermitAllowance(permitType, stall.stall_type);
 
         ctx.save();
         ctx.translate(cx, cy);
@@ -1234,25 +1643,46 @@ export class GameRenderer {
         const stallColor = PERMIT_COLORS[sType] || '#e3e12c';
 
         if (isLegal) {
-          const strokeColor = isEligibleTarget
-            ? '#FFC72C'
-            : (isTargetLot ? stallColor : `${stallColor}CC`);
-          const fillColor = isEligibleTarget
-            ? 'rgba(255, 199, 44, 0.38)'
-            : (isTargetLot ? `${stallColor}28` : `${stallColor}18`);
+          const strokeColor = isSelectedInEditor
+            ? '#22D3EE'
+            : (isEligibleTarget
+              ? '#FFC72C'
+              : (isTargetLot ? stallColor : `${stallColor}CC`));
+          const fillColor = isSelectedInEditor
+            ? 'rgba(34, 211, 238, 0.35)'
+            : (isEligibleTarget
+              ? 'rgba(255, 199, 44, 0.38)'
+              : (isTargetLot ? `${stallColor}28` : `${stallColor}18`));
 
           ctx.fillStyle = fillColor;
           ctx.fillRect(-halfL, -halfW, stall.height, stall.width);
 
           ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = isEligibleTarget ? 2.8 : 1.6;
+          ctx.lineWidth = isSelectedInEditor ? 3.2 : (isEligibleTarget ? 2.8 : 1.6);
           ctx.strokeRect(-halfL, -halfW, stall.height, stall.width);
 
-          if (dist < 220 || isEligibleTarget) {
-            ctx.fillStyle = isEligibleTarget ? '#FFC72C' : stallColor;
-            ctx.beginPath();
-            ctx.arc(0, 0, 3.0, 0, Math.PI * 2);
-            ctx.fill();
+          if (this.editorMode || dist < 220 || isEligibleTarget) {
+            const rule = this.getStallParkingRule(stall);
+            if (rule && rule.requiredAngleRad !== null) {
+              const relAngle = rule.requiredAngleRad - (((stall.angle || 0) * Math.PI) / 180);
+              ctx.save();
+              ctx.rotate(relAngle);
+              ctx.strokeStyle = isSelectedInEditor ? '#22D3EE' : (isEligibleTarget ? '#FFC72C' : stallColor);
+              ctx.lineWidth = isSelectedInEditor ? 2.6 : 1.8;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(-5, -4.5);
+              ctx.lineTo(4.5, 0);
+              ctx.lineTo(-5, 4.5);
+              ctx.stroke();
+              ctx.restore();
+            } else {
+              ctx.fillStyle = isSelectedInEditor ? '#22D3EE' : (isEligibleTarget ? '#FFC72C' : stallColor);
+              ctx.beginPath();
+              ctx.arc(0, 0, 3.0, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         } else {
           ctx.fillStyle = `${stallColor}1F`;
@@ -1262,15 +1692,34 @@ export class GameRenderer {
           ctx.lineWidth = 1.4;
           ctx.strokeRect(-halfL, -halfW, stall.height, stall.width);
 
-          ctx.fillStyle = stallColor;
-          ctx.beginPath();
-          ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
-          ctx.fill();
+          const rule = dist < 220 ? this.getStallParkingRule(stall) : null;
+          if (rule && rule.requiredAngleRad !== null) {
+            const relAngle = rule.requiredAngleRad - (((stall.angle || 0) * Math.PI) / 180);
+            ctx.save();
+            ctx.rotate(relAngle);
+            ctx.strokeStyle = `${stallColor}CC`;
+            ctx.lineWidth = 1.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-4, -3.5);
+            ctx.lineTo(3.5, 0);
+            ctx.lineTo(-4, 3.5);
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.fillStyle = stallColor;
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
         ctx.restore();
       }
     }
+
+    if (this.editorMode) return;
 
     for (const pc of this.occupiedStalls) {
       if (Math.abs(pc.cx - this.camera.x) > this.camera.viewRadius || Math.abs(pc.cy - this.camera.y) > this.camera.viewRadius) {
@@ -1280,7 +1729,7 @@ export class GameRenderer {
       ctx.translate(pc.cx, pc.cy);
       ctx.rotate(pc.angleRad);
       const isFlashing = this.flashingCarId === pc.id && Math.floor(this.flashTimer * 12) % 2 === 0;
-      this.drawParkedCar(ctx, pc.length, pc.width, pc.color, isFlashing);
+      this.drawParkedCar(ctx, pc.length, pc.width, pc.color, isFlashing, pc.npcVehicleId);
       ctx.restore();
     }
   }
@@ -1296,24 +1745,20 @@ export class GameRenderer {
     return p === s;
   }
 
-  drawParkedCar(ctx, length, width, color, flashHazards = false) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-    ctx.beginPath();
-    ctx.roundRect(-length / 2 + 2, -width / 2 + 2, length, width, 3.5);
-    ctx.fill();
+  drawParkedCar(ctx, length, width, color, flashHazards = false, npcVehicleId = 'lion_cruiser') {
+    const npcSpec = getVehicleById(npcVehicleId);
+    const npcLoadout = { vehicleId: npcSpec.id, paintId: 'custom', customHex: color, decalId: 'none', underglowId: 'none' };
+    const sprite = getVehicleTopDownSprite(npcSpec, npcLoadout);
 
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(-length / 2, -width / 2, length, width, 3.5);
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-    ctx.beginPath();
-    ctx.roundRect(-length * 0.28, -width * 0.38, length * 0.56, width * 0.76, 2);
-    ctx.fill();
-
-    ctx.fillStyle = color;
-    ctx.fillRect(-length * 0.14, -width * 0.32, length * 0.28, width * 0.64);
+    if (sprite) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.beginPath();
+      ctx.roundRect(-length / 2 + 2, -width / 2 + 2, length, width, 3.5);
+      ctx.fill();
+      ctx.drawImage(sprite, -length / 2 - 2, -width / 2 - 2, length + 4, width + 4);
+    } else {
+      drawProceduralVehicle(ctx, npcSpec, npcLoadout, { length, width, steerAngle: 0, isBraking: false, gear: 'D' });
+    }
 
     if (flashHazards) {
       ctx.fillStyle = '#FBBF24';
@@ -1346,36 +1791,29 @@ export class GameRenderer {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-      ctx.beginPath();
-      ctx.roundRect(-tc.length / 2 + 2, -tc.width / 2 + 2, tc.length, tc.width, 3.5);
-      ctx.fill();
+      const npcSpec = getVehicleById(tc.npcVehicleId || 'lion_cruiser');
+      const npcLoadout = { vehicleId: npcSpec.id, paintId: 'custom', customHex: tc.color, decalId: 'none', underglowId: 'none' };
+      const sprite = getVehicleTopDownSprite(npcSpec, npcLoadout);
 
-      ctx.fillStyle = tc.color;
-      ctx.beginPath();
-      ctx.roundRect(-tc.length / 2, -tc.width / 2, tc.length, tc.width, 3.5);
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-      ctx.beginPath();
-      ctx.roundRect(-tc.length * 0.28, -tc.width * 0.38, tc.length * 0.56, tc.width * 0.76, 2);
-      ctx.fill();
-
-      ctx.fillStyle = tc.color;
-      ctx.fillRect(-tc.length * 0.14, -tc.width * 0.32, tc.length * 0.28, tc.width * 0.64);
-
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(tc.length / 2 - 2, -tc.width / 2 + 1.2, 2, 2.8);
-      ctx.fillRect(tc.length / 2 - 2, tc.width / 2 - 4.0, 2, 2.8);
-
-      if (tc.isBraking) {
-        ctx.fillStyle = '#ff1a1a';
-        ctx.fillRect(-tc.length / 2 - 0.8, -tc.width / 2 + 1.2, 2.2, 3.2);
-        ctx.fillRect(-tc.length / 2 - 0.8, tc.width / 2 - 4.4, 2.2, 3.2);
+      if (sprite) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.beginPath();
+        ctx.roundRect(-tc.length / 2 + 2, -tc.width / 2 + 2, tc.length, tc.width, 3.5);
+        ctx.fill();
+        ctx.drawImage(sprite, -tc.length / 2 - 2, -tc.width / 2 - 2, tc.length + 4, tc.width + 4);
+        if (tc.isBraking) {
+          ctx.fillStyle = '#ff1a1a';
+          ctx.fillRect(-tc.length / 2 - 0.8, -tc.width / 2 + 1.2, 2.2, 3.2);
+          ctx.fillRect(-tc.length / 2 - 0.8, tc.width / 2 - 4.4, 2.2, 3.2);
+        }
       } else {
-        ctx.fillStyle = '#991b1b';
-        ctx.fillRect(-tc.length / 2 - 0.5, -tc.width / 2 + 1.2, 1.8, 2.5);
-        ctx.fillRect(-tc.length / 2 - 0.5, tc.width / 2 - 3.7, 1.8, 2.5);
+        drawProceduralVehicle(ctx, npcSpec, npcLoadout, {
+          length: tc.length,
+          width: tc.width,
+          steerAngle: 0,
+          isBraking: tc.isBraking,
+          gear: 'D'
+        });
       }
 
       ctx.restore();
@@ -1497,12 +1935,112 @@ export class GameRenderer {
     }
   }
 
+  renderLandmarkDepth(buildings, activeDestination) {
+    const ctx = this.ctx;
+    for (const b of buildings) {
+      const isTarget = activeDestination && activeDestination.building_id === b.id;
+      if (!isTarget && !LANDMARK_IDS.has(b.id)) continue;
+      const [x, y, w, h] = b.rect;
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      if (Math.abs(cx - this.camera.x) > this.camera.viewRadius + Math.max(w, h) ||
+          Math.abs(cy - this.camera.y) > this.camera.viewRadius + Math.max(w, h)) {
+        continue;
+      }
+
+      // Subtle 2.5D parallax roof lift & ground shadow anchored to camera center
+      const dx = (cx - this.camera.x) * 0.032;
+      const dy = (cy - this.camera.y) * 0.032;
+      const liftX = Math.max(-14, Math.min(14, dx));
+      const liftY = Math.max(-14, Math.min(14, dy));
+
+      ctx.save();
+      // Ground ambient shadow
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.22)';
+      ctx.fillRect(x + 7, y + 7, w, h);
+
+      // Subtle extruded rim highlight
+      ctx.strokeStyle = isTarget ? 'rgba(255, 199, 44, 0.72)' : 'rgba(226, 232, 240, 0.28)';
+      ctx.lineWidth = isTarget ? 2.2 : 1.2;
+      ctx.fillStyle = isTarget ? 'rgba(0, 87, 61, 0.14)' : 'rgba(15, 23, 42, 0.08)';
+      ctx.fillRect(x + liftX, y + liftY, w, h);
+      ctx.strokeRect(x + liftX, y + liftY, w, h);
+      ctx.restore();
+    }
+  }
+
+  render25DTreeCanopies(vehicle) {
+    if (!this.treeGrid || this.treeGrid.size === 0) return;
+    const ctx = this.ctx;
+    const r = this.camera.viewRadius + 64;
+    const minGx = Math.floor((this.camera.x - r) / 128);
+    const maxGx = Math.floor((this.camera.x + r) / 128);
+    const minGy = Math.floor((this.camera.y - r) / 128);
+    const maxGy = Math.floor((this.camera.y + r) / 128);
+
+    ctx.save();
+    for (let gx = minGx; gx <= maxGx; gx++) {
+      for (let gy = minGy; gy <= maxGy; gy++) {
+        const bucket = this.treeGrid.get(`${gx}_${gy}`);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const t = bucket[i];
+          // Sample sparse canopies so dense tree grids stay crisp & fast at 60 FPS
+          const hash = Math.abs(Math.floor(t.x * 73 + t.y * 137));
+          if (hash % 5 !== 0) continue;
+
+          const distCam = Math.hypot(t.x - this.camera.x, t.y - this.camera.y);
+          if (distCam > r) continue;
+
+          const canopyRadius = 12 + (hash % 9);
+          // 2.5D height parallax: canopies shift outward from camera center
+          const px = Math.max(-12, Math.min(12, (t.x - this.camera.x) * 0.045));
+          const py = Math.max(-12, Math.min(12, (t.y - this.camera.y) * 0.045));
+          const drawX = t.x + px;
+          const drawY = t.y + py;
+
+          // Fade canopy softly if the player drives directly underneath
+          const distPlayer = vehicle ? Math.hypot(t.x - vehicle.x, t.y - vehicle.y) : 999;
+          ctx.globalAlpha = distPlayer < canopyRadius + 16 ? 0.42 : 0.84;
+
+          const sprite = getTreeCanopySprite(hash);
+          if (sprite) {
+            const size = canopyRadius * 2.5;
+            ctx.drawImage(sprite, drawX - size / 2, drawY - size / 2, size, size);
+          } else {
+            // Stylized miniature Louisiana live oak fallback
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+            ctx.beginPath();
+            ctx.arc(t.x + 3.5, t.y + 3.5, canopyRadius * 0.92, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = hash % 2 === 0 ? '#2f6f3e' : '#3a7d44';
+            ctx.beginPath();
+            ctx.arc(drawX, drawY, canopyRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#4d9a54';
+            ctx.beginPath();
+            ctx.arc(drawX - canopyRadius * 0.22, drawY - canopyRadius * 0.22, canopyRadius * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   renderPlayerVehicle(v, parkingProgress) {
     const ctx = this.ctx;
+    const spec = getVehicleById(this.playerLoadout?.vehicleId || v.vehicleId);
+    const loadout = this.playerLoadout || DEFAULT_LOADOUT;
+    const nowMs = performance.now();
+
     ctx.save();
     ctx.translate(v.x, v.y);
     ctx.rotate(v.angle);
 
+    // Headlight beam cone
     const beamGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 95);
     beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
     beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
@@ -1515,56 +2053,45 @@ export class GameRenderer {
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-    ctx.beginPath();
-    ctx.roundRect(-v.length / 2 + 2.5, -v.width / 2 + 2.5, v.length, v.width, 4);
-    ctx.fill();
+    // Optional neon underglow
+    drawVehicleUnderglow(ctx, v.length, v.width, loadout);
 
-    ctx.fillStyle = COLORS.seluGreen;
-    ctx.beginPath();
-    ctx.roundRect(-v.length / 2, -v.width / 2, v.length, v.width, 4);
-    ctx.fill();
+    const sprite = getVehicleTopDownSprite(spec, loadout);
+    if (sprite) {
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.roundRect(-v.length / 2 + 2.4, -v.width / 2 + 2.4, v.length, v.width, 4);
+      ctx.fill();
 
-    ctx.strokeStyle = COLORS.seluGold;
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
+      // Locally generated top-down sprite (already facing +X / right)
+      ctx.drawImage(sprite, -v.length / 2 - 2.5, -v.width / 2 - 2.5, v.length + 5, v.width + 5);
 
-    ctx.fillStyle = COLORS.seluGold;
-    ctx.fillRect(-v.length / 2 + 1.5, -2.1, v.length - 3, 1.3);
-    ctx.fillRect(-v.length / 2 + 1.5, 0.8, v.length - 3, 1.3);
+      // Stripes/decals & flashing UPD lightbar overlay on top of sprite
+      drawVehicleDecals(ctx, v.length, v.width, loadout);
+      if (spec.hasLightbar) {
+        drawLightbar(ctx, v.length * 0.02, v.width, nowMs);
+      }
 
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(-v.length * 0.25, -v.width * 0.39, v.length * 0.5, v.width * 0.78, 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(v.length * 0.08, -v.width * 0.33, 3, v.width * 0.66);
-
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(-v.length * 0.35, -v.width / 2 - 1.2, 6, 2);
-    ctx.fillRect(-v.length * 0.35, v.width / 2 - 0.8, 6, 2);
-
-    ctx.save();
-    ctx.translate(v.length * 0.3, -v.width / 2);
-    ctx.rotate(v.steerAngle);
-    ctx.fillRect(-3, -1.2, 6, 2);
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(v.length * 0.3, v.width / 2);
-    ctx.rotate(v.steerAngle);
-    ctx.fillRect(-3, -0.8, 6, 2);
-    ctx.restore();
-
-    if (v.isBraking) {
-      ctx.fillStyle = '#ff1a1a';
-      ctx.fillRect(-v.length / 2 - 0.8, -v.width / 2 + 1.5, 2, 3.2);
-      ctx.fillRect(-v.length / 2 - 0.8, v.width / 2 - 4.7, 2, 3.2);
-    } else if (v.gear === 'R') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-v.length / 2 - 0.8, -v.width / 2 + 1.5, 2, 3.2);
-      ctx.fillRect(-v.length / 2 - 0.8, v.width / 2 - 4.7, 2, 3.2);
+      // Brake / reverse tail light glow
+      if (v.isBraking) {
+        ctx.fillStyle = '#ff1a1a';
+        ctx.fillRect(-v.length / 2 - 0.8, -v.width / 2 + 1.5, 2, 3.2);
+        ctx.fillRect(-v.length / 2 - 0.8, v.width / 2 - 4.7, 2, 3.2);
+      } else if (v.gear === 'R') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-v.length / 2 - 0.8, -v.width / 2 + 1.5, 2, 3.2);
+        ctx.fillRect(-v.length / 2 - 0.8, v.width / 2 - 4.7, 2, 3.2);
+      }
+    } else {
+      drawProceduralVehicle(ctx, spec, loadout, {
+        length: v.length,
+        width: v.width,
+        steerAngle: v.steerAngle,
+        isBraking: v.isBraking,
+        gear: v.gear,
+        nowMs
+      });
     }
 
     if (parkingProgress > 0) {
@@ -1589,9 +2116,11 @@ export class GameRenderer {
 
   renderSparks() {
     const ctx = this.ctx;
+    const spec = getVehicleById(this.playerLoadout?.vehicleId);
+    const sparkColor = spec?.blueSparks ? '#38BDF8' : '#FFC72C';
     ctx.save();
     for (const sp of this.sparks) {
-      ctx.fillStyle = '#FFC72C';
+      ctx.fillStyle = sparkColor;
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, 1.8, 0, Math.PI * 2);
       ctx.fill();

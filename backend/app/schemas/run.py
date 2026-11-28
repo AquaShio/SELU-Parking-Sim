@@ -8,6 +8,8 @@ class RunStart(BaseModel):
     permit_type: str  # "freshman" | "upperclass" | "faculty" | "resident"
     difficulty: int = 1
     destination_building: Optional[str] = None
+    vehicle_id: Optional[str] = None
+    vehicle_plate: Optional[str] = None
 
 
 class RunFinish(BaseModel):
@@ -25,6 +27,8 @@ class RunOut(BaseModel):
     permit_type: str
     difficulty: int
     destination_building: Optional[str] = None
+    vehicle_id: Optional[str] = None
+    vehicle_plate: Optional[str] = None
     started_at: datetime.datetime
     finished_at: Optional[datetime.datetime] = None
     result: Optional[str] = None

@@ -11,6 +11,17 @@ class Stall(BaseModel):
     height: float
     angle: float = 0.0
     stall_type: str = "commuter"  # freshman, upperclass, faculty, resident, visitor, ada
+    facing_angle: Optional[float] = None  # explicit required nose heading (degrees)
+    parking_mode: Optional[str] = None    # "aisle" | "parallel" | "any"
+
+
+class LotStallsPatch(BaseModel):
+    id: str
+    stalls: List[Stall]
+
+
+class MapStallsUpdate(BaseModel):
+    lots: List[LotStallsPatch]
 
 
 class Lot(BaseModel):

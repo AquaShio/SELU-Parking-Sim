@@ -10,7 +10,11 @@ import {
   ArrowLeft,
   Check,
   History,
+  Wrench,
+  Compass,
 } from "lucide-react";
+import { VehicleGarage } from "./VehicleGarage";
+import { DEFAULT_LOADOUT, getVehicleById } from "../game/vehicles";
 
 const RESULT_LABELS = {
   parked: { text: "Parked", cls: "text-emerald-300" },
@@ -26,7 +30,10 @@ export function MissionSelect({
   difficultyConfig,
   playerStats,
   recentRuns = [],
+  vehicleLoadout = DEFAULT_LOADOUT,
+  onChangeVehicleLoadout,
   onStartMission,
+  onStartFreeDrive,
 }) {
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedPermit, setSelectedPermit] = useState("upperclass");
@@ -130,18 +137,22 @@ export function MissionSelect({
     permits[selectedPermit]?.color,
   );
 
+  const selectedVehicle = getVehicleById(vehicleLoadout?.vehicleId);
+
   const handleStart = () => {
     onStartMission({
       permitType: selectedPermit,
       destination: currentDestination,
       difficulty: selectedDifficulty,
+      vehicleLoadout,
     });
   };
 
   const steps = [
     { num: 1, title: "Permit Tier" },
-    { num: 2, title: "Destination" },
-    { num: 3, title: "Rush Hour" },
+    { num: 2, title: "Garage" },
+    { num: 3, title: "Destination" },
+    { num: 4, title: "Rush Hour" },
   ];
 
   return (
@@ -196,6 +207,62 @@ export function MissionSelect({
             </div>
           </div>
 
+          {/* Quick-Jump Garage Card */}
+          <button
+            type="button"
+            onClick={() => setCurrentStep(2)}
+            className="w-full bg-emerald-950/75 hover:bg-emerald-900/70 border border-amber-400/35 hover:border-amber-400 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-lg transition-all cursor-pointer text-left"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-amber-400 flex-shrink-0">
+                <Wrench className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase font-bold text-amber-400 tracking-widest">
+                  Active Vehicle
+                </div>
+                <div className="text-sm font-bold text-white truncate">
+                  {selectedVehicle.name}
+                </div>
+                <div className="text-[11px] text-slate-300 font-mono">
+                  Plate: {(vehicleLoadout?.plateText || "LIONUP").toUpperCase()}
+                </div>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-amber-400/15 text-amber-300 border border-amber-400/35 flex-shrink-0">
+              Garage
+            </span>
+          </button>
+
+          {/* Free Drive / Explore & Level Editor Mode */}
+          {onStartFreeDrive && (
+            <button
+              type="button"
+              onClick={() => onStartFreeDrive({ permitType: selectedPermit, vehicleLoadout })}
+              className="w-full bg-cyan-950/70 hover:bg-cyan-900/75 border border-cyan-400/45 hover:border-cyan-300 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-lg transition-all cursor-pointer text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-cyan-400/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 flex-shrink-0">
+                  <Compass className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] uppercase font-bold text-cyan-300 tracking-widest">
+                    Sandbox &amp; Dev Mode
+                  </div>
+                  <div className="text-sm font-bold text-white truncate">
+                    Free Drive / Explore Campus
+                  </div>
+                  <div className="text-[11px] text-slate-300">
+                    No timer or strikes · Press F2 to edit stalls
+                  </div>
+                </div>
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-cyan-400/15 text-cyan-200 border border-cyan-400/40 flex-shrink-0">
+                Drive
+              </span>
+            </button>
+          )}
+
           {/* Recent Runs (pulled from the backend run history) */}
           {recentRuns.length > 0 && (
             <div className="bg-emerald-950/70 border border-amber-400/30 rounded-2xl p-5 flex flex-col gap-2.5 shadow-lg">
@@ -222,6 +289,7 @@ export function MissionSelect({
                       </div>
                       <div className="text-slate-300 truncate">
                         {dest ? dest.name.replace(/.*\((.*)\).*/, "$1") : run.destination_building || "Campus"}
+                        {run.vehicle_id ? ` · ${getVehicleById(run.vehicle_id).shortName}` : ""}
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
@@ -276,16 +344,30 @@ export function MissionSelect({
             </div>
           </div>
 
-          {/* Southeastern Campus Regulations Tip */}
-          <div className="bg-emerald-950/75 border border-amber-400/35 rounded-2xl p-4 flex items-start gap-3 shadow-lg">
-            <Info className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-100 leading-relaxed tracking-wide">
-              <strong className="text-amber-300 font-semibold">
-                Campus Traffic Rules:
-              </strong>{" "}
-              Always yield to pedestrians. Park inside stall lines, and remember
-              not to back into stalls, or you'll get a ticket. Avoid curbs,
-              landscaping, and other cars to avoid getting penalty strikes.
+          {/* Southeastern Campus Regulations & Ticket Warning */}
+          <div className="bg-red-950/65 border-2 border-red-400/55 rounded-2xl p-4 flex items-start gap-3 shadow-lg">
+            <Info className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
+            <div className="text-xs text-red-100 leading-relaxed tracking-wide space-y-1.5">
+              <div className="text-[11px] uppercase font-extrabold tracking-widest text-amber-300">
+                UPD Plate Scanner Ticket Warning
+              </div>
+              <div>
+                <strong className="text-red-300 font-bold">
+                  REAR PLATE MUST FACE THE ROAD:
+                </strong>{" "}
+                UPD vehicles scan plates as they drive by — park facing the
+                arrow in each stall (don&apos;t back in or pull through with your
+                plate hidden). In{" "}
+                <strong>parallel parking spaces</strong>, park facing the{" "}
+                <strong>flow of traffic</strong>!
+              </div>
+              <div className="text-amber-100/90">
+                <strong className="text-amber-300 font-semibold">
+                  One-Way Streets &amp; Rules:
+                </strong>{" "}
+                Follow painted yellow road arrows on one-way campus loops, yield
+                to pedestrians, and stay off grass &amp; curbs.
+              </div>
             </div>
           </div>
         </div>
@@ -356,7 +438,7 @@ export function MissionSelect({
               <div className="flex flex-col gap-6">
                 <div>
                   <div className="text-xs uppercase font-bold text-amber-400 tracking-widest mb-1.5">
-                    Step 1 of 3 • Permit Selection
+                    Step 1 of 4 • Permit Selection
                   </div>
                   <h2
                     className="text-2xl sm:text-3xl font-bold font-chakra text-white"
@@ -418,12 +500,22 @@ export function MissionSelect({
               </div>
             )}
 
-            {/* PROMPT 2: DESTINATION MISSION */}
+            {/* PROMPT 2: VEHICLE GARAGE */}
             {currentStep === 2 && (
+              <VehicleGarage
+                loadout={vehicleLoadout}
+                onChangeLoadout={onChangeVehicleLoadout}
+                playerStats={playerStats}
+                recentRuns={recentRuns}
+              />
+            )}
+
+            {/* PROMPT 3: DESTINATION MISSION */}
+            {currentStep === 3 && (
               <div className="flex flex-col gap-6">
                 <div>
                   <div className="text-xs uppercase font-bold text-amber-400 tracking-widest mb-1.5">
-                    Step 2 of 3 • Mission Objective
+                    Step 3 of 4 • Mission Objective
                   </div>
                   <h2
                     className="text-2xl sm:text-3xl font-bold font-chakra text-white"
@@ -487,12 +579,12 @@ export function MissionSelect({
               </div>
             )}
 
-            {/* PROMPT 3: RUSH HOUR & CONGESTION */}
-            {currentStep === 3 && (
+            {/* PROMPT 4: RUSH HOUR & CONGESTION */}
+            {currentStep === 4 && (
               <div className="flex flex-col gap-6">
                 <div>
                   <div className="text-xs uppercase font-bold text-amber-400 tracking-widest mb-1.5">
-                    Step 3 of 3 • Traffic & Congestion
+                    Step 4 of 4 • Traffic & Congestion
                   </div>
                   <h2
                     className="text-2xl sm:text-3xl font-bold font-chakra text-white"
@@ -558,6 +650,10 @@ export function MissionSelect({
               {permits[selectedPermit]?.label}
             </span>
             <span className="text-slate-400 flex-shrink-0">•</span>
+            <span className="text-emerald-300 font-semibold whitespace-nowrap flex-shrink-0">
+              {selectedVehicle.shortName}
+            </span>
+            <span className="text-slate-400 flex-shrink-0">•</span>
             <span className="text-amber-300 font-semibold truncate">
               {currentDestination.name}
             </span>
@@ -579,7 +675,7 @@ export function MissionSelect({
               </button>
             )}
 
-            {currentStep < 3 ? (
+            {currentStep < 4 ? (
               <button
                 onClick={() => setCurrentStep(currentStep + 1)}
                 className="h-12 px-7 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-400 text-emerald-950 font-chakra font-bold text-sm shadow-xl shadow-black/30 hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 border-2 border-amber-200 cursor-pointer tracking-wider whitespace-nowrap"

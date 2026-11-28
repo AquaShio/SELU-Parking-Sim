@@ -12905,7 +12905,9 @@
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s008",
@@ -12915,7 +12917,9 @@
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s009",
@@ -12925,7 +12929,9 @@
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s010",
@@ -12935,7 +12941,9 @@
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s011",
@@ -12945,7 +12953,9 @@
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s012",
@@ -12955,37 +12965,45 @@
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s013",
           "lot_id": "lot_1149000",
-          "x": 9292.3,
-          "y": 9868.5,
+          "x": 9293.4,
+          "y": 9869.3,
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s014",
           "lot_id": "lot_1149000",
-          "x": 9312.8,
-          "y": 9862.9,
+          "x": 9313.3,
+          "y": 9865.4,
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s015",
           "lot_id": "lot_1149000",
-          "x": 9333.3,
-          "y": 9857.4,
+          "x": 9334.6,
+          "y": 9860.1,
           "width": 20.0,
           "height": 42.0,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s016",
@@ -12995,7 +13013,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s017",
@@ -13005,7 +13025,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s018",
@@ -13015,7 +13037,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s019",
@@ -13025,7 +13049,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s020",
@@ -13035,7 +13061,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s021",
@@ -13045,7 +13073,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s022",
@@ -13055,7 +13085,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s023",
@@ -13065,7 +13097,9 @@
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s024",
@@ -13075,7 +13109,9 @@
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s025",
@@ -13085,67 +13121,81 @@
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s026",
           "lot_id": "lot_1149000",
-          "x": 9253.4,
-          "y": 10050.3,
+          "x": 9253.1,
+          "y": 10051.1,
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s027",
           "lot_id": "lot_1149000",
-          "x": 9273.8,
-          "y": 10044.7,
+          "x": 9274.6,
+          "y": 10046.3,
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s028",
           "lot_id": "lot_1149000",
-          "x": 9294.2,
-          "y": 10039.1,
+          "x": 9295.2,
+          "y": 10041.3,
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s029",
           "lot_id": "lot_1149000",
-          "x": 9314.7,
-          "y": 10033.5,
+          "x": 9316.8,
+          "y": 10035.2,
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s030",
           "lot_id": "lot_1149000",
-          "x": 9335.1,
-          "y": 10027.9,
+          "x": 9336.6,
+          "y": 10031.2,
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s031",
           "lot_id": "lot_1149000",
-          "x": 9355.6,
-          "y": 10022.4,
+          "x": 9357.4,
+          "y": 10026.2,
           "width": 20.0,
           "height": 42.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s032",
@@ -13155,7 +13205,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s033",
@@ -13165,7 +13217,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s034",
@@ -13175,7 +13229,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s035",
@@ -13185,7 +13241,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s036",
@@ -13195,7 +13253,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s037",
@@ -13205,7 +13265,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s038",
@@ -13215,7 +13277,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s039",
@@ -13225,7 +13289,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s040",
@@ -13235,7 +13301,9 @@
           "width": 20.0,
           "height": 39.5,
           "angle": 74.5,
-          "stall_type": "faculty"
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1149000_s041",
@@ -13746,6 +13814,54 @@
           "height": 40.5,
           "angle": 74.2,
           "stall_type": "faculty"
+        },
+        {
+          "id": "lot_1149000_copy_97387_0",
+          "lot_id": "lot_1149000",
+          "x": 9353.4,
+          "y": 9929.5,
+          "width": 20.0,
+          "height": 40.5,
+          "angle": 74.5,
+          "stall_type": "faculty",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1149000_copy_20434_0",
+          "lot_id": "lot_1149000",
+          "x": 9379.0,
+          "y": 10021.3,
+          "width": 20.0,
+          "height": 42.5,
+          "angle": 74.5,
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1149000_copy_31641_0",
+          "lot_id": "lot_1149000",
+          "x": 9149.3,
+          "y": 9907.3,
+          "width": 20.0,
+          "height": 42.0,
+          "angle": 74.5,
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1149000_copy_38862_0",
+          "lot_id": "lot_1149000",
+          "x": 9128.7,
+          "y": 9912.1,
+          "width": 20.0,
+          "height": 42.0,
+          "angle": 74.5,
+          "stall_type": "faculty",
+          "facing_angle": 74.5,
+          "parking_mode": "aisle"
         }
       ],
       "permit_type": "faculty"
@@ -13929,6 +14045,30 @@
           "height": 40.2,
           "angle": 73.7,
           "stall_type": "faculty"
+        },
+        {
+          "id": "lot_1149020_copy_52276_0",
+          "lot_id": "lot_1149020",
+          "x": 9603.5,
+          "y": 10995.5,
+          "width": 17.6,
+          "height": 44.0,
+          "angle": 41.9,
+          "stall_type": "faculty",
+          "facing_angle": 222.0,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1149020_copy_60649_0",
+          "lot_id": "lot_1149020",
+          "x": 9503.2,
+          "y": 11024.6,
+          "width": 17.6,
+          "height": 44.0,
+          "angle": 41.9,
+          "stall_type": "faculty",
+          "facing_angle": 222.0,
+          "parking_mode": "aisle"
         }
       ],
       "permit_type": "faculty"
@@ -25464,7 +25604,9 @@
           "width": 18.2,
           "height": 39.0,
           "angle": 18.8,
-          "stall_type": "upperclass"
+          "stall_type": "upperclass",
+          "facing_angle": 18.799999999999955,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1148999_s019",
@@ -25474,7 +25616,9 @@
           "width": 18.2,
           "height": 39.0,
           "angle": 18.8,
-          "stall_type": "upperclass"
+          "stall_type": "upperclass",
+          "facing_angle": 198.79999999999995,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1148999_s020",
@@ -31449,6 +31593,258 @@
           "height": 40.4,
           "angle": 7.3,
           "stall_type": "visitor"
+        },
+        {
+          "id": "lot_1179724_copy_82668_0",
+          "lot_id": "lot_1179724",
+          "x": 9151.4,
+          "y": 11093.2,
+          "width": 22.0,
+          "height": 39.9,
+          "angle": 7.3,
+          "stall_type": "visitor",
+          "facing_angle": 187.0,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_custom_0446",
+          "lot_id": "lot_1179724",
+          "x": 9269.5,
+          "y": 11079.5,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 145.8,
+          "stall_type": "faculty",
+          "facing_angle": 145.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_49285_0",
+          "lot_id": "lot_1179724",
+          "x": 9276.7,
+          "y": 11103.9,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 145.8,
+          "stall_type": "faculty",
+          "facing_angle": 145.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_77963_0",
+          "lot_id": "lot_1179724",
+          "x": 9260.4,
+          "y": 11029.0,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_77963_1",
+          "lot_id": "lot_1179724",
+          "x": 9267.5,
+          "y": 11052.1,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_89544_0",
+          "lot_id": "lot_1179724",
+          "x": 9252.1,
+          "y": 10980.8,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_89544_1",
+          "lot_id": "lot_1179724",
+          "x": 9257.1,
+          "y": 11003.1,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_89544_2",
+          "lot_id": "lot_1179724",
+          "x": 9242.5,
+          "y": 10930.7,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_89544_3",
+          "lot_id": "lot_1179724",
+          "x": 9246.7,
+          "y": 10955.1,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_04544_0",
+          "lot_id": "lot_1179724",
+          "x": 9233.0,
+          "y": 10882.1,
+          "width": 19.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_04544_1",
+          "lot_id": "lot_1179724",
+          "x": 9236.2,
+          "y": 10907.1,
+          "width": 19.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 140.8,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_0",
+          "lot_id": "lot_1179724",
+          "x": 9229.4,
+          "y": 11109.9,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 145.8,
+          "stall_type": "faculty",
+          "facing_angle": 325.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_1",
+          "lot_id": "lot_1179724",
+          "x": 9236.6,
+          "y": 11134.3,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 145.8,
+          "stall_type": "faculty",
+          "facing_angle": 325.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_2",
+          "lot_id": "lot_1179724",
+          "x": 9220.3,
+          "y": 11059.4,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_3",
+          "lot_id": "lot_1179724",
+          "x": 9227.4,
+          "y": 11082.5,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_4",
+          "lot_id": "lot_1179724",
+          "x": 9212.0,
+          "y": 11011.2,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_5",
+          "lot_id": "lot_1179724",
+          "x": 9217.0,
+          "y": 11033.5,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_6",
+          "lot_id": "lot_1179724",
+          "x": 9202.4,
+          "y": 10961.1,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_7",
+          "lot_id": "lot_1179724",
+          "x": 9206.6,
+          "y": 10985.5,
+          "width": 20.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_8",
+          "lot_id": "lot_1179724",
+          "x": 9192.9,
+          "y": 10912.5,
+          "width": 19.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179724_copy_87436_9",
+          "lot_id": "lot_1179724",
+          "x": 9196.1,
+          "y": 10937.5,
+          "width": 19.0,
+          "height": 38.0,
+          "angle": 140.8,
+          "stall_type": "faculty",
+          "facing_angle": 320.79999999999995,
+          "parking_mode": "aisle"
         }
       ],
       "permit_type": "visitor"
@@ -31497,7 +31893,9 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "visitor"
+          "stall_type": "visitor",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         },
         {
           "id": "lot_1179725_s002",
@@ -31507,7 +31905,21 @@
           "width": 20.0,
           "height": 40.5,
           "angle": 74.5,
-          "stall_type": "visitor"
+          "stall_type": "visitor",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
+        },
+        {
+          "id": "lot_1179725_copy_10298_0",
+          "lot_id": "lot_1179725",
+          "x": 9148.2,
+          "y": 9985.3,
+          "width": 20.0,
+          "height": 40.5,
+          "angle": 74.5,
+          "stall_type": "visitor",
+          "facing_angle": 254.5,
+          "parking_mode": "aisle"
         }
       ],
       "permit_type": "visitor"
@@ -32781,9 +33193,53 @@
   ],
   "speed_zones": [
     {
+      "id": "sz_university_ave",
+      "name": "West University Ave (25 MPH)",
+      "limit_mph": 25.0,
+      "rect": [
+        0.0,
+        13900.0,
+        12288.0,
+        1972.0
+      ]
+    },
+    {
+      "id": "sz_north_oak_north",
+      "name": "North Oak St \u2014 North Campus (25 MPH)",
+      "limit_mph": 25.0,
+      "rect": [
+        2950.0,
+        1800.0,
+        520.0,
+        4400.0
+      ]
+    },
+    {
+      "id": "sz_north_oak_main",
+      "name": "North Oak St \u2014 Main Campus (25 MPH)",
+      "limit_mph": 25.0,
+      "rect": [
+        8100.0,
+        6200.0,
+        460.0,
+        7750.0
+      ]
+    },
+    {
+      "id": "sz_sga_drive",
+      "name": "SGA Drive (25 MPH)",
+      "limit_mph": 25.0,
+      "rect": [
+        3200.0,
+        6280.0,
+        5200.0,
+        440.0
+      ]
+    },
+    {
       "id": "sz_campus_core",
-      "name": "SELU Campus Speed Zone (20 MPH)",
-      "limit_mph": 20.0,
+      "name": "SELU Campus Interior (15 MPH)",
+      "limit_mph": 15.0,
       "rect": [
         0.0,
         0.0,

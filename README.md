@@ -10,7 +10,13 @@ selu-parksim/
 
 ## Quick Start
 
-### 1. Start the Backend
+### One-Click Start (Recommended)
+- **Windows:** Double-click `start-game.bat` (or run `.\start-game.bat` in terminal). It starts both the FastAPI backend and Vite frontend, installs `node_modules` if missing, and opens the game automatically in your browser.
+- **macOS / Linux:** Run `./start-game.sh`.
+
+### Manual Start
+
+#### 1. Start the Backend
 ```bash
 cd backend
 .venv/Scripts/activate        # On Windows (.venv is already configured)
