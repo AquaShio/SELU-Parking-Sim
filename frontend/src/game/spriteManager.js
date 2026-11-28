@@ -32,10 +32,11 @@ export function loadSprite(url) {
 
 /**
  * Lazily bakes a masked, glossy tinted vehicle sprite into an OffscreenCanvas.
- * Implements Two-Pass Diffuse Multiply + Neutral Clearcoat Screen so dark finishes
- * keep crisp glossy highlights without tinting windshields, lights, or wheels.
+ * Normalizes painted-panel luminance to neutral white before multiplying by hexColor,
+ * so even pre-colored vehicles (red Silverado, green Mud Truck, teal Mystery Van)
+ * recolor vividly into ANY paint finish while keeping windshields, tires, and lights untouched.
  */
-export function getTintedVehicleSprite(cacheKey, baseImg, paintMask, specImg, hexColor, specOpacity = 0.65) {
+export function getTintedVehicleSprite(cacheKey, baseImg, paintMask, specImg, hexColor, specOpacity = 0.55) {
   if (!baseImg) return null;
   if (!hexColor || !paintMask) return baseImg;
   if (tintedCache.has(cacheKey)) return tintedCache.get(cacheKey);
@@ -44,26 +45,64 @@ export function getTintedVehicleSprite(cacheKey, baseImg, paintMask, specImg, he
   const h = baseImg.naturalHeight || baseImg.height;
   if (!w || !h) return baseImg;
 
-  const paintLayer = createBufferCanvas(w, h);
-  const pCtx = paintLayer.getContext('2d');
-  pCtx.drawImage(paintMask, 0, 0);
-  pCtx.globalCompositeOperation = 'source-in';
-  pCtx.drawImage(baseImg, 0, 0);
-  pCtx.globalCompositeOperation = 'multiply';
-  pCtx.fillStyle = hexColor;
-  pCtx.fillRect(0, 0, w, h);
-  pCtx.globalCompositeOperation = 'destination-in';
-  pCtx.drawImage(paintMask, 0, 0);
+  // Parse target hexColor
+  const clean = hexColor.replace('#', '');
+  const tr = parseInt(clean.slice(0, 2), 16) / 255;
+  const tg = parseInt(clean.slice(2, 4), 16) / 255;
+  const tb = parseInt(clean.slice(4, 6), 16) / 255;
+
+  // Read base & mask pixel data once per (vehicle, color) cache miss
+  const tmpBase = createBufferCanvas(w, h);
+  const tbCtx = tmpBase.getContext('2d', { willReadFrequently: true });
+  tbCtx.drawImage(baseImg, 0, 0);
+  const baseData = tbCtx.getImageData(0, 0, w, h);
+
+  const tmpMask = createBufferCanvas(w, h);
+  const tmCtx = tmpMask.getContext('2d', { willReadFrequently: true });
+  tmCtx.drawImage(paintMask, 0, 0, w, h);
+  const maskData = tmCtx.getImageData(0, 0, w, h);
+
+  const bpx = baseData.data;
+  const mpx = maskData.data;
+
+  // Compute average luminance inside the painted mask so dark/colored source vehicles
+  // normalize cleanly to bright pearl shading (~0.84) before applying the new paint hue.
+  let lumSum = 0;
+  let lumCount = 0;
+  for (let i = 0; i < bpx.length; i += 4) {
+    const ma = mpx[i + 3];
+    if (ma > 64 && bpx[i + 3] > 64) {
+      lumSum += (0.299 * bpx[i] + 0.587 * bpx[i + 1] + 0.114 * bpx[i + 2]) / 255;
+      lumCount++;
+    }
+  }
+  const avgLum = lumCount > 0 ? Math.max(0.25, lumSum / lumCount) : 0.82;
+  const lumBoost = Math.min(2.1, 0.86 / avgLum);
+
+  for (let i = 0; i < bpx.length; i += 4) {
+    const m = mpx[i + 3] / 255;
+    if (m <= 0.01 || bpx[i + 3] === 0) continue;
+    const origR = bpx[i] / 255;
+    const origG = bpx[i + 1] / 255;
+    const origB = bpx[i + 2] / 255;
+    // Neutralize source hue to shading luminance, boosted so target hex stays true & vivid
+    const shade = Math.min(1.08, ((0.299 * origR + 0.587 * origG + 0.114 * origB) * lumBoost));
+    const newR = Math.min(1, shade * tr);
+    const newG = Math.min(1, shade * tg);
+    const newB = Math.min(1, shade * tb);
+    bpx[i] = Math.round((origR * (1 - m) + newR * m) * 255);
+    bpx[i + 1] = Math.round((origG * (1 - m) + newG * m) * 255);
+    bpx[i + 2] = Math.round((origB * (1 - m) + newB * m) * 255);
+  }
 
   const out = createBufferCanvas(w, h);
   const ctx = out.getContext('2d');
-  ctx.drawImage(baseImg, 0, 0);
-  ctx.drawImage(paintLayer, 0, 0);
+  ctx.putImageData(baseData, 0, 0);
 
   if (specImg) {
     ctx.globalCompositeOperation = 'screen';
     ctx.globalAlpha = specOpacity;
-    ctx.drawImage(specImg, 0, 0);
+    ctx.drawImage(specImg, 0, 0, w, h);
     ctx.globalAlpha = 1.0;
     ctx.globalCompositeOperation = 'source-over';
   }
