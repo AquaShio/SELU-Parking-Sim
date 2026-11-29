@@ -11,6 +11,9 @@ import {
 
 const NPC_VEHICLE_IDS = ['lion_cruiser', 'commuter_beater', 'compact_hatch', 'muscle_coupe', 'campus_suv'];
 const LANDMARK_IDS = new Set(['b_fayard', 'b_union', 'b_uc', 'b_oaks', 'b_sims', 'b_garrett', 'b_pottle', 'b_tinsley']);
+// 1 = translucent trees (so you can see your car underneath), 0 = normal solid trees
+const TREE_TRANSLUCENT_TOGGLE = 1;
+const TREE_TRANSLUCENT_ALPHA = 0.55; // Adjust opacity when toggle is 1 (0.0 to 1.0)
 
 // Southeastern Louisiana University Official Palette
 const COLORS = {
@@ -107,7 +110,7 @@ export class GameRenderer {
 
     this.tilesZ19 = new Map();
     this.tilesZ17 = new Map();
-    this.treeTilesZ17 = new Map();
+    this.treeTilesZ19 = new Map();
     this.offscreenCanvas = document.createElement('canvas');
     this.offscreenCanvas.width = 512;
     this.offscreenCanvas.height = 512;
@@ -640,41 +643,47 @@ export class GameRenderer {
     return entry;
   }
 
-  getOrLoadZ17TreeTile(tx, ty_xyz) {
-    const key = `17_${tx}_${ty_xyz}`;
-    if (this.treeTilesZ17.has(key)) return this.treeTilesZ17.get(key);
+ getOrLoadZ19TreeTile(tx, ty) {
+  const key = `19_${tx}_${ty}`;
+  if (this.treeTilesZ19.has(key)) return this.treeTilesZ19.get(key);
 
-    const entry = { loaded: false, failed: false, img: new Image() };
-    entry.img.crossOrigin = 'anonymous';
-    entry.img.onload = () => { entry.loaded = true; };
-    entry.img.onerror = () => { entry.failed = true; };
-    entry.img.src = `/api/maps/tree_tile/${key}.webp`;
-    this.treeTilesZ17.set(key, entry);
-    return entry;
-  }
+  const entry = { loaded: false, failed: false, img: new Image() };
+  entry.img.crossOrigin = 'anonymous';
+  entry.img.onload = () => { entry.loaded = true; };
+  entry.img.onerror = () => { entry.failed = true; };
+  entry.img.src = `/api/maps/tree_tile/${key}.webp`;
+  this.treeTilesZ19.set(key, entry);
+  return entry;
+}
 
-  renderTreeCanopyLayer(map) {
+ renderTreeCanopyLayer(map) {
     const ctx = this.ctx;
     const originX = map?.tile_origin_x || 130375;
     const originY = map?.tile_origin_y || 215420;
     const halfW = this.camera.viewRadius + 512;
     const halfH = this.camera.viewRadius + 512;
 
-    const minTx17 = Math.floor(((this.camera.x - halfW) / 512 + originX) / 4);
-    const maxTx17 = Math.floor(((this.camera.x + halfW) / 512 + originX) / 4);
-    const minTy17 = Math.floor(((this.camera.y - halfH) / 512 + originY) / 4);
-    const maxTy17 = Math.floor(((this.camera.y + halfH) / 512 + originY) / 4);
+    const minTx19 = Math.floor((this.camera.x - halfW) / 512 + originX);
+    const maxTx19 = Math.floor((this.camera.x + halfW) / 512 + originX);
+    const minTy19 = Math.floor((this.camera.y - halfH) / 512 + originY);
+    const maxTy19 = Math.floor((this.camera.y + halfH) / 512 + originY);
 
-    for (let tx17 = minTx17; tx17 <= maxTx17; tx17++) {
-      for (let ty17 = minTy17; ty17 <= maxTy17; ty17++) {
-        const entry = this.getOrLoadZ17TreeTile(tx17, ty17);
+
+ctx.save();
+    ctx.globalAlpha = TREE_TRANSLUCENT_TOGGLE === 1 ? TREE_TRANSLUCENT_ALPHA : 1.0;
+    ctx.filter = 'brightness(0.85) saturate(0.70)';
+    for (let tx19 = minTx19; tx19 <= maxTx19; tx19++) {
+      for (let ty19 = minTy19; ty19 <= maxTy19; ty19++) {
+        const entry = this.getOrLoadZ19TreeTile(tx19, ty19);
         if (entry && entry.loaded) {
-          const drawX = (tx17 * 4 - originX) * 512;
-          const drawY = (ty17 * 4 - originY) * 512;
-          ctx.drawImage(entry.img, drawX, drawY, 2048, 2048);
+          const drawX = (tx19 - originX) * 512;
+          const drawY = (ty19 - originY) * 512;
+          ctx.drawImage(entry.img, drawX, drawY, 512, 512);
         }
       }
     }
+
+    ctx.restore();
   }
 
   getOrLoadZ19Tile(tx, ty_xyz) {
@@ -1208,6 +1217,11 @@ export class GameRenderer {
       this.renderLandmarkDepth(map.buildings, activeDestination);
     }
 
+this.renderPlayerVehicle(vehicle, parkingProgress);
+    if (!this.editorMode) {
+      this.renderTreeCanopyLayer(map);
+    }
+
     if (this.weather.raining) {
       // Storm overcast: darken the world in screen space, then light it back up with headlights
       ctx.save();
@@ -1216,11 +1230,6 @@ export class GameRenderer {
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
       this.renderHeadlights(vehicle);
-    }
-
-    this.renderPlayerVehicle(vehicle, parkingProgress);
-    if (!this.editorMode) {
-      this.renderTreeCanopyLayer(map);
     }
 
     if (map && map.buildings) {
