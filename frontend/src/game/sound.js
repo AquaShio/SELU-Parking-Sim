@@ -1,5 +1,7 @@
 const IDLE_RPM = 850;
-const GEAR_SHIFT_MPH = [9, 17, 40];
+// Overall engine pitch for every vehicle (1.0 = original). Lower = deeper.
+const ENGINE_PITCH_SCALE = 0.88;
+const GEAR_SHIFT_MPH = [12, 22, 40];
 
 // LS firing order 1-8-7-2-6-5-4-3: odd cylinders on the left bank, even on the right.
 // The cross-plane crank fires each bank unevenly, which gives the V8 its burble.
@@ -115,11 +117,26 @@ class SoundManager {
       this.engineGain = this.ctx.createGain();
       this.engineGain.gain.setValueAtTime(0.09, now);
 
+      // Second exhaust bank, a hair out of tune with the first, so the two drift in and out
+      // of phase instead of repeating one identical waveform forever
+      this.engineOsc2 = this.ctx.createOscillator();
+      this.engineOsc2.setPeriodicWave(buildV8CycleWave(this.ctx));
+      this.engineOsc2.frequency.setValueAtTime((IDLE_RPM / 120) * 1.006, now);
+      this.engineOsc2Gain = this.ctx.createGain();
+      this.engineOsc2Gain.gain.setValueAtTime(0.55, now);
+      this.engineOsc2.connect(this.engineOsc2Gain);
+      this.engineOsc2Gain.connect(this.engineDrive);
+
+      // Combustion flutter: tiny random level changes from firing to firing
+      this.engineFlutter = this.ctx.createGain();
+      this.engineFlutter.gain.setValueAtTime(1, now);
+
       this.engineOsc.connect(this.engineDrive);
       this.engineDrive.connect(this.engineShaper);
       this.engineShaper.connect(this.engineThump);
       this.engineThump.connect(this.engineFilter);
-      this.engineFilter.connect(this.engineGain);
+      this.engineFilter.connect(this.engineFlutter);
+      this.engineFlutter.connect(this.engineGain);
       this.engineGain.connect(this.masterGain);
 
       // Exhaust rasp: band-passed noise, amplitude-modulated by the same pulse train
@@ -144,8 +161,24 @@ class SoundManager {
       this.engineOsc.connect(this.raspDepth);
       this.raspDepth.connect(this.raspGain.gain);
 
+      // Tire / road rumble that grows with speed (also under EVs and the golf cart)
+      this.roadNoise = this.ctx.createBufferSource();
+      this.roadNoise.buffer = noiseBuffer;
+      this.roadNoise.loop = true;
+      this.roadNoise.playbackRate.setValueAtTime(0.73, now); // offset from the rasp loop
+      this.roadFilter = this.ctx.createBiquadFilter();
+      this.roadFilter.type = 'lowpass';
+      this.roadFilter.frequency.setValueAtTime(380, now);
+      this.roadGain = this.ctx.createGain();
+      this.roadGain.gain.setValueAtTime(0, now);
+      this.roadNoise.connect(this.roadFilter);
+      this.roadFilter.connect(this.roadGain);
+      this.roadGain.connect(this.masterGain);
+
       this.engineOsc.start();
+      this.engineOsc2.start();
       this.raspNoise.start();
+      this.roadNoise.start();
 
       // Secondary electric/hybrid/flux motor whine oscillator
       this.evOsc = this.ctx.createOscillator();
@@ -193,7 +226,7 @@ class SoundManager {
       gearStart = shiftMph;
     }
     const gearFrac = Math.min(1, (absSpeed - gearStart) / (gearEnd - gearStart));
-    const speedRpm = absSpeed < 0.5 ? IDLE_RPM : 950 + gearFrac * 1650;
+    const speedRpm = absSpeed < 0.5 ? IDLE_RPM : 950 + gearFrac * 2500;
     // Throttle flares the revs, much more so when the tires aren't moving yet
     const targetRpm = Math.max(IDLE_RPM, speedRpm) + load * (absSpeed < 1 ? 900 : 450);
     const rate = targetRpm > this.rpm ? 6 : 3;
@@ -214,7 +247,12 @@ class SoundManager {
     const phase = 2 * Math.PI * this.lopePhase;
     const wobble = 0.6 * Math.sin(phase) + 0.4 * Math.sin(2.03 * phase + 1.3);
     const stumble = Math.pow(Math.max(0, Math.sin(phase + 0.5)), 6);
-    const rpmOut = this.rpm + lopeAmt * 70 * wobble;
+    // Real engines never hold perfectly steady: a slow wander in the revs plus quick
+    // firing-to-firing jitter (smoothed random walks, so it never loops)
+    this.rpmDrift = (this.rpmDrift || 0) * Math.exp(-dt * 0.8) + (Math.random() - 0.5) * dt * 36;
+    this.rpmJitter = (this.rpmJitter || 0) * Math.exp(-dt * 12) + (Math.random() - 0.5) * dt * 120;
+    const variation = this.rpm * (0.012 * this.rpmDrift + 0.006 * this.rpmJitter);
+    const rpmOut = this.rpm + lopeAmt * 70 * wobble + variation;
 
     let pitchMult = 1.0;
     let baseFilter = 220;
@@ -268,12 +306,24 @@ class SoundManager {
       raspBase = 0.015;
     }
 
+    pitchMult *= ENGINE_PITCH_SCALE;
     this.engineOsc.frequency.setTargetAtTime((rpmOut / 120) * pitchMult, now, 0.03);
+    // Other bank: detune wanders a little too, so the phasing between them keeps changing
+    const detune = 1.004 + 0.004 * Math.sin(now * 0.37) + 0.002 * this.rpmDrift;
+    this.engineOsc2.frequency.setTargetAtTime((rpmOut / 120) * pitchMult * detune, now, 0.05);
+    this.engineFlutter.gain.setTargetAtTime(1 + (Math.random() - 0.5) * (0.18 + load * 0.12), now, 0.015);
+    this.roadGain.gain.setTargetAtTime(Math.min(0.06, absSpeed * 0.0028), now, 0.2);
+    this.roadFilter.frequency.setTargetAtTime(260 + absSpeed * 9, now, 0.2);
     this.engineDrive.gain.setTargetAtTime(driveBase + load * 0.75, now, 0.06);
     this.raspDepth.gain.setTargetAtTime(raspBase + load * 0.045, now, 0.06);
 
-    const filterFreq = baseFilter + load * 360 + (this.rpm - IDLE_RPM) * 0.08;
+    // Everything that shapes the tone follows the revs, so the pitch you hear on small
+    // speakers (which can't play the ~30-90 Hz firing note itself) still rises and falls.
+    const firingHz = (rpmOut / 30) * pitchMult; // 4 firings per oscillator cycle
+    const filterFreq = baseFilter + load * 360 + (this.rpm - IDLE_RPM) * 0.3;
     this.engineFilter.frequency.setTargetAtTime(filterFreq, now, 0.06);
+    this.engineThump.frequency.setTargetAtTime(Math.max(45, firingHz), now, 0.05);
+    this.raspFilter.frequency.setTargetAtTime(firingHz * 6 + 150, now, 0.06);
 
     const rpmGain = Math.min(this.rpm, 4000) / 4000;
     const targetGain = iceMix * (0.09 + load * 0.1 + rpmGain * 0.05) * (1 - lopeAmt * 0.4 * stumble);
@@ -291,6 +341,10 @@ class SoundManager {
     try {
       this.engineGain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.engineGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      if (this.roadGain) {
+        this.roadGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.roadGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      }
       if (this.evGain) {
         this.evGain.gain.cancelScheduledValues(this.ctx.currentTime);
         this.evGain.gain.setValueAtTime(0, this.ctx.currentTime);

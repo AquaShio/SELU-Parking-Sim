@@ -449,6 +449,31 @@ export const VEHICLES = [
       mask: '/assets/vehicles/bayou_mud_truck_mask.png',
       spec: '/assets/vehicles/bayou_mud_truck_spec.png'
     }
+  },
+
+  // ===================== LEVEL-ONLY VEHICLES (not shown in the garage) =====================
+  {
+    id: 'moving_truck',
+    name: 'Lion Movers Box Truck',
+    shortName: 'Moving Truck',
+    category: 'level',
+    badge: 'Move-In Day',
+    tagline: 'A rented 16-foot box truck full of dorm furniture. Wide, long and slow to turn.',
+    bodyType: 'box_truck',
+    defaultColor: '#F8FAFC',
+    accentColor: '#EA580C',
+    engineType: 'v6_suv',
+    defaultHorn: 'truck_air',
+    specs: {
+      length: 42.0,
+      width: 18.0,
+      wheelBase: 29.0,
+      maxSpeedForward: 185,
+      accelRate: 92,
+      brakeRate: 235,
+      maxSteerAngle: 0.44
+    },
+    ratings: { speed: 1, agility: 1, size: 5 }
   }
 ];
 

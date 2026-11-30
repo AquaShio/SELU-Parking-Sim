@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { VehicleGarage } from "./VehicleGarage";
 import { DEFAULT_LOADOUT, getVehicleById } from "../game/vehicles";
+import { LEVELS } from "../game/levels";
 
 const RESULT_LABELS = {
   parked: { text: "Parked", cls: "text-emerald-300" },
@@ -105,23 +106,11 @@ export function MissionSelect({
     },
   };
 
-  const difficultyOptions = [
-    {
-      level: 1,
-      name: "Morning Commute",
-      desc: "42% lot fullness, light pedestrian flow",
-    },
-    {
-      level: 2,
-      name: "Midday Class Rush",
-      desc: "58% lot fullness, active pedestrian crosswalks",
-    },
-    {
-      level: 3,
-      name: "Final Exam Rush",
-      desc: "72% full, heavy traffic, thunderstorm & slick roads",
-    },
-  ];
+  const difficultyOptions = Object.entries(LEVELS).map(([level, info]) => ({
+    level: Number(level),
+    name: info.name,
+    desc: info.desc,
+  }));
 
   const currentDestination =
     destinations[selectedMissionIndex] || destinations[0];

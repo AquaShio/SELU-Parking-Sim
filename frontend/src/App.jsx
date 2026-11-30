@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { fetchMap, fetchPlayer, fetchPermitsConfig, fetchDifficultyConfig, fetchRecentRuns, saveMapStalls, savePlayerVehicle, startRun, finishRun, logEvent } from './services/api';
 import { VehiclePhysics } from './game/physics';
 import { GameRenderer } from './game/renderer';
+import { getLevel } from './game/levels';
 import { TelemetryCollector } from './game/telemetryCollector';
 import { sounds } from './game/sound';
 import {
@@ -317,7 +318,12 @@ export default function App() {
 
   // Start Run callback
   const handleStartMission = async ({ permitType, destination, difficulty, vehicleLoadout: incomingLoadout }) => {
-    const activeLoadout = incomingLoadout || vehicleLoadout || DEFAULT_LOADOUT;
+    const level = getLevel(difficulty);
+    const chosenLoadout = incomingLoadout || vehicleLoadout || DEFAULT_LOADOUT;
+    // Some levels hand you a specific vehicle (e.g. the Move-In Day truck) in its stock look
+    const activeLoadout = level.forcedVehicleId
+      ? { ...chosenLoadout, vehicleId: level.forcedVehicleId, paintId: 'signature', decalId: 'none', underglowId: 'none', hornId: 'default' }
+      : chosenLoadout;
     const vehicleSpec = getVehicleById(activeLoadout.vehicleId);
     const hornType = resolveHornType(activeLoadout, vehicleSpec);
 
@@ -343,7 +349,7 @@ export default function App() {
     const sp = destination?.spawn || mapData?.spawn || { x: 9248.7, y: 9788.8, heading: 50 };
     vehicleRef.current.applyVehicleSpec(vehicleSpec);
     vehicleRef.current.reset(sp.x, sp.y, sp.heading);
-    vehicleRef.current.wet = difficulty === 3;
+    vehicleRef.current.wet = Boolean(level.rain);
 
     if (!rendererRef.current && canvasRef.current) {
       rendererRef.current = new GameRenderer(canvasRef.current);
@@ -357,8 +363,8 @@ export default function App() {
       rendererRef.current.camera.mode = cameraMode;
       rendererRef.current.initEntities(mapData, difficulty, sp);
     }
-    if (difficulty === 3) {
-      showToast('Storm warning: wet roads — brake early, the car will slide', 'warning', 3500);
+    if (level.startToast) {
+      showToast(level.startToast, 'warning', 3500);
     }
 
     const run = await startRun({
@@ -418,7 +424,7 @@ export default function App() {
       sounds.stopRain();
       return;
     }
-    if (activeDifficulty === 3) sounds.startRain();
+    if (getLevel(activeDifficulty).rain) sounds.startRain();
 
     let animId;
     let lastTime = performance.now();

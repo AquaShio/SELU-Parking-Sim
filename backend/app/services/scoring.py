@@ -45,7 +45,7 @@ def calculate_score_breakdown(run_finish: RunFinish, difficulty: int = 1) -> tup
         items.append({"label": f"Strikes ({run_finish.strikes} x 250)", "points": -run_finish.strikes * 250})
 
     # 5. Difficulty multiplier
-    multiplier = 1.0 + (difficulty - 1) * 0.25
+    multiplier = level_info.get("score_multiplier", 1.0 + (difficulty - 1) * 0.25)
     final_score = int(score * multiplier)
     if multiplier != 1.0:
         items.append({"label": f"Difficulty x{multiplier:g}", "points": final_score - score})

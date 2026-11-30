@@ -1,5 +1,6 @@
 import { buildOBB } from './physics';
 import { DEFAULT_LOADOUT, getVehicleById } from './vehicles';
+import { getLevel, TAILGATE_LOT_PATTERN } from './levels';
 import {
   drawLightbar,
   drawProceduralVehicle,
@@ -184,7 +185,10 @@ export class GameRenderer {
     this.camera.y = sy;
     this.camera.heading = null;
 
-    this.weather.raining = difficulty === 3;
+    const level = getLevel(difficulty);
+    this.weather.raining = difficulty !== 0 && Boolean(level.rain);
+    this.night = difficulty !== 0 && Boolean(level.night);
+    this.nightLamps = [];
     this.weather.drops = [];
     this.weather.splashes = [];
     this.weather.lightning = 0;
@@ -202,11 +206,19 @@ export class GameRenderer {
       }
     }
 
-    const occupancyRate = difficulty === 0 ? 0.0 : (difficulty === 3 ? 0.72 : (difficulty === 2 ? 0.58 : 0.42));
+    const occupancyRate = difficulty === 0 ? 0.0 : level.occupancy;
 
     if (map && map.lots) {
       for (const lot of map.lots) {
         if (!lot.stalls) continue;
+        // Game Day: tailgaters take every stall in the stadium-side lots
+        const isTailgateLot = difficulty !== 0 && level.gameDay && TAILGATE_LOT_PATTERN.test(lot.name || '');
+        if (this.night && lot.polygon?.length >= 3) {
+          // A street lamp over each lot so you can find them in the dark
+          let lx = 0, ly = 0;
+          for (const [px, py] of lot.polygon) { lx += px; ly += py; }
+          this.nightLamps.push({ x: lx / lot.polygon.length, y: ly / lot.polygon.length });
+        }
         for (let i = 0; i < lot.stalls.length; i++) {
           const stall = lot.stalls[i];
           const cx = stall.x;
@@ -215,7 +227,7 @@ export class GameRenderer {
           if (Math.hypot(cx - sx, cy - sy) < 65) continue;
 
           const hash = Math.abs(Math.sin(stall.x * 12.9898 + stall.y * 78.233 + difficulty * 7.13) * 43758.5453) % 1;
-          if (hash < occupancyRate && i % 4 !== 0) {
+          if (isTailgateLot || (hash < occupancyRate && i % 4 !== 0)) {
             const color = this.parkedCarColors[Math.floor(hash * 100) % this.parkedCarColors.length];
             const angleRad = ((stall.angle || 0) * Math.PI) / 180;
             const carLength = Math.min(29.0, stall.height * 0.78);
@@ -232,6 +244,7 @@ export class GameRenderer {
               width: carWidth,
               color,
               npcVehicleId: NPC_VEHICLE_IDS[Math.floor(hash * 997) % NPC_VEHICLE_IDS.length],
+              isTent: isTailgateLot && i % 3 === 0,
               obb
             });
             this.occupiedStallIds.add(stall.id);
@@ -283,13 +296,17 @@ export class GameRenderer {
     const pantsColors = ['#1e293b', '#2563eb', '#334155', '#475569'];
     const backpackColors = ['#00573D', '#0f172a', '#b45309', '#1e3a8a'];
 
-    (map?.pedestrian_paths || []).forEach((p, idx) => {
+    const extraPerPath = difficulty === 0 ? 0 : (level.extraPedestriansPerPath || 0);
+    const gameDayShirts = ['#00573D', '#FFC72C', '#00573D', '#FFC72C', '#f8fafc'];
+    (map?.pedestrian_paths || []).forEach((p, pathIdx) => {
       if (!p.points || p.points.length < 2) return;
       const path = buildPath(p.points, false);
-      const dist = ((idx * 0.618) % 1) * path.total;
+      for (let copy = 0; copy <= extraPerPath; copy++) {
+      const idx = pathIdx + copy * 7;
+      const dist = ((pathIdx * 0.618 + copy / (extraPerPath + 1)) % 1) * path.total;
       const pos = samplePath(path, dist);
       this.pedestrians.push({
-        id: p.id || `ped_${idx}`,
+        id: copy === 0 ? (p.id || `ped_${pathIdx}`) : `${p.id || `ped_${pathIdx}`}_fan${copy}`,
         path,
         dist,
         dir: idx % 2 === 0 ? 1 : -1,
@@ -298,7 +315,7 @@ export class GameRenderer {
         y: pos.y,
         speed: p.speed,
         angle: pos.angle,
-        shirtColor: p.shirt,
+        shirtColor: copy > 0 ? gameDayShirts[(idx + copy) % gameDayShirts.length] : p.shirt,
         pantsColor: pantsColors[idx % pantsColors.length],
         backpackColor: backpackColors[idx % backpackColors.length],
         skinColor: skinColors[idx % skinColors.length],
@@ -306,6 +323,7 @@ export class GameRenderer {
         walkPhase: Math.random() * Math.PI * 2,
         isYielding: false
       });
+      }
     });
 
     this.initOneWayRoutes(map);
@@ -1232,6 +1250,11 @@ this.renderPlayerVehicle(vehicle, parkingProgress);
       this.renderHeadlights(vehicle);
     }
 
+    if (this.night && !this.editorMode) {
+      this.renderNightDarkness(vehicle, width, height);
+      this.renderHeadlights(vehicle);
+    }
+
     if (map && map.buildings) {
       this.renderBuildingLabels(map.buildings, vehicle, activeDestination);
     }
@@ -1309,6 +1332,73 @@ this.renderPlayerVehicle(vehicle, parkingProgress);
       w.nextLightning = 10 + Math.random() * 14;
       if (this.onLightning) this.onLightning();
     }
+  }
+
+  // Night level: cover the world in darkness, then cut light holes for headlights,
+  // a glow around the player, other cars' headlights and the lot street lamps.
+  renderNightDarkness(v, width, height) {
+    if (!this.darkCanvas) this.darkCanvas = document.createElement('canvas');
+    const dark = this.darkCanvas;
+    if (dark.width !== width || dark.height !== height) {
+      dark.width = width;
+      dark.height = height;
+    }
+    const d = dark.getContext('2d');
+    d.setTransform(1, 0, 0, 1, 0, 0);
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, width, height);
+    d.fillStyle = 'rgba(3, 6, 18, 0.93)';
+    d.fillRect(0, 0, width, height);
+
+    // Same world transform as the main canvas
+    d.setTransform(this.ctx.getTransform());
+    d.globalCompositeOperation = 'destination-out';
+
+    const hole = (x, y, r, strength) => {
+      const g = d.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(0, 0, 0, ${strength})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      d.fillStyle = g;
+      d.beginPath();
+      d.arc(x, y, r, 0, Math.PI * 2);
+      d.fill();
+    };
+    const cone = (x, y, angle, start, reach, spread, strength) => {
+      d.save();
+      d.translate(x, y);
+      d.rotate(angle);
+      const g = d.createRadialGradient(start, 0, 2, start, 0, reach);
+      g.addColorStop(0, `rgba(0, 0, 0, ${strength})`);
+      g.addColorStop(0.6, `rgba(0, 0, 0, ${strength * 0.6})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      d.fillStyle = g;
+      d.beginPath();
+      d.moveTo(start, -4);
+      d.lineTo(start + reach, -reach * spread);
+      d.lineTo(start + reach, reach * spread);
+      d.lineTo(start, 4);
+      d.closePath();
+      d.fill();
+      d.restore();
+    };
+
+    const r = this.camera.viewRadius;
+    for (const lamp of this.nightLamps || []) {
+      if (Math.abs(lamp.x - this.camera.x) > r + 90 || Math.abs(lamp.y - this.camera.y) > r + 90) continue;
+      hole(lamp.x, lamp.y, 85, 0.55);
+    }
+    for (const tc of this.trafficCars) {
+      if (Math.abs(tc.x - this.camera.x) > r + 150 || Math.abs(tc.y - this.camera.y) > r + 150) continue;
+      cone(tc.x, tc.y, (tc.heading * Math.PI) / 180, tc.length / 2, 120, 0.4, 0.75);
+      hole(tc.x, tc.y, 20, 0.5);
+    }
+    hole(v.x, v.y, Math.max(v.length, 30) * 1.4, 0.95);
+    cone(v.x, v.y, v.angle, v.length / 2, 230, 0.45, 1);
+
+    this.ctx.save();
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.drawImage(dark, 0, 0);
+    this.ctx.restore();
   }
 
   renderHeadlights(v) {
@@ -1737,6 +1827,11 @@ this.renderPlayerVehicle(vehicle, parkingProgress);
       ctx.save();
       ctx.translate(pc.cx, pc.cy);
       ctx.rotate(pc.angleRad);
+      if (pc.isTent) {
+        this.drawTailgateTent(ctx, pc.length, pc.width, pc.color);
+        ctx.restore();
+        continue;
+      }
       const isFlashing = this.flashingCarId === pc.id && Math.floor(this.flashTimer * 12) % 2 === 0;
       this.drawParkedCar(ctx, pc.length, pc.width, pc.color, isFlashing, pc.npcVehicleId);
       ctx.restore();
@@ -1752,6 +1847,30 @@ this.renderPlayerVehicle(vehicle, parkingProgress);
     if (p === 'freshman' && (s === 'freshman' || s === 'commuter' || s === 'visitor')) return true;
     if (p === 'resident' && (s === 'resident' || s === 'visitor')) return true;
     return p === s;
+  }
+
+  // Game Day pop-up canopy tent (top-down), striped in SELU green & gold
+  drawTailgateTent(ctx, length, width, color) {
+    const s = Math.max(length, width) * 0.85;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(-s / 2 + 2, -s / 2 + 2, s, s);
+    const useGold = color.charCodeAt(1) % 2 === 0;
+    ctx.fillStyle = useGold ? '#FFC72C' : '#00573D';
+    ctx.fillRect(-s / 2, -s / 2, s, s);
+    ctx.fillStyle = useGold ? '#00573D' : '#FFC72C';
+    ctx.beginPath();
+    ctx.moveTo(-s / 2, -s / 2);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(s / 2, -s / 2);
+    ctx.closePath();
+    ctx.moveTo(-s / 2, s / 2);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(s / 2, s / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-s / 2, -s / 2, s, s);
   }
 
   drawParkedCar(ctx, length, width, color, flashHazards = false, npcVehicleId = 'lion_cruiser') {

@@ -366,6 +366,31 @@ export function drawProceduralVehicle(ctx, vehicle, loadout, state = {}) {
     ctx.fillStyle = isSignature ? '#f8fafc' : paint;
     ctx.fillRect(-L * 0.10, -W * 0.32, L * 0.24, W * 0.64);
     drawLightbar(ctx, L * 0.02, W, nowMs);
+  } else if (body === 'box_truck') {
+    // Cab up front, tall cargo box behind it with orange "Lion Movers" stripes
+    const cabLen = L * 0.24;
+    const boxLen = L - cabLen - 2;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-L / 2, -W / 2, boxLen, W);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-L / 2, -W / 2, boxLen, W);
+    // Roof ribs on the box
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.55)';
+    for (let rx = -L / 2 + 5; rx < -L / 2 + boxLen - 2; rx += 5) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -W / 2 + 1);
+      ctx.lineTo(rx, W / 2 - 1);
+      ctx.stroke();
+    }
+    ctx.fillStyle = accent;
+    ctx.fillRect(-L / 2, -W / 2, boxLen, 2.2);
+    ctx.fillRect(-L / 2, W / 2 - 2.2, boxLen, 2.2);
+    // Cab roof + windshield
+    ctx.fillStyle = isSignature ? '#f8fafc' : paint;
+    ctx.fillRect(L / 2 - cabLen, -W * 0.44, cabLen, W * 0.88);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(L / 2 - cabLen * 0.42, -W * 0.38, cabLen * 0.3, W * 0.76);
   } else if (body === 'van') {
     // Groovy side stripe + roof luggage rack
     ctx.fillStyle = accent;

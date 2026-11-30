@@ -13,7 +13,7 @@
       "name": "Midday Rush Hour",
       "time_limit_s": 90,
       "max_strikes": 3,
-      "lot_fullness": 0.70,
+      "lot_fullness": 0.7,
       "pedestrian_count": 14,
       "traffic_count": 8,
       "speed_tolerance_mph": 4
@@ -26,6 +26,36 @@
       "pedestrian_count": 20,
       "traffic_count": 12,
       "speed_tolerance_mph": 3
+    },
+    "4": {
+      "name": "Night Class",
+      "time_limit_s": 100,
+      "max_strikes": 3,
+      "lot_fullness": 0.5,
+      "pedestrian_count": 10,
+      "traffic_count": 6,
+      "speed_tolerance_mph": 4,
+      "score_multiplier": 1.5
+    },
+    "5": {
+      "name": "Lions Game Day",
+      "time_limit_s": 90,
+      "max_strikes": 3,
+      "lot_fullness": 0.78,
+      "pedestrian_count": 30,
+      "traffic_count": 10,
+      "speed_tolerance_mph": 3,
+      "score_multiplier": 1.5
+    },
+    "6": {
+      "name": "Move-In Day",
+      "time_limit_s": 120,
+      "max_strikes": 3,
+      "lot_fullness": 0.6,
+      "pedestrian_count": 12,
+      "traffic_count": 8,
+      "speed_tolerance_mph": 4,
+      "score_multiplier": 1.5
     }
   },
   "speed_tolerance_mph": 5
